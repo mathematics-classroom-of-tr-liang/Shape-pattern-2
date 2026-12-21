@@ -1,0 +1,2533 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>數形規則（二）</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800;900&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --app-height: 100dvh;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: var(--app-height);
+      width: 100%;
+      overflow: hidden;
+      font-family: "Inter", "Noto Sans TC", system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* 主應用程式容器動態鎖定可視視窗高度，防平板工具列遮擋 */
+    #app-shell {
+      height: var(--app-height);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* 底部教具列安全區域適配 */
+    #bottom-tray {
+      padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    }
+
+    /* 觸控互動與拖曳區鎖定捲動 */
+    .touch-lock,
+    .tray-draggable,
+    .ghost-slot-hit {
+      touch-action: none;
+    }
+
+    /* 新火柴棒依序出現動畫 */
+    @keyframes stickPopIn {
+      0% {
+        opacity: 0;
+        transform: scale(0.55);
+      }
+      65% {
+        opacity: 1;
+        transform: scale(1.08);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+    .stick-appear {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: stickPopIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* 鷹架提示視覺光暈 */
+    @keyframes hintPulse {
+      0%, 100% {
+        box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.85), 0 0 16px rgba(245, 158, 11, 0.65);
+        transform: scale(1);
+      }
+      50% {
+        box-shadow: 0 0 0 7px rgba(245, 158, 11, 0.2), 0 0 22px rgba(245, 158, 11, 0.95);
+        transform: scale(1.03);
+      }
+    }
+    .hint-halo {
+      animation: hintPulse 1.15s ease-in-out infinite !important;
+      border-color: #f59e0b !important;
+      position: relative;
+      z-index: 20;
+    }
+
+    /* 懸浮拖曳幽靈物件 */
+    #drag-ghost {
+      position: fixed;
+      pointer-events: none;
+      z-index: 9999;
+      transform: translate(-50%, -50%) scale(1.06);
+      filter: drop-shadow(0 12px 18px rgba(15, 23, 42, 0.28));
+    }
+
+    /* 自訂細緻捲軸 */
+    .soft-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .soft-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .soft-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+
+    /* 隱藏數字輸入框預設上下箭頭 */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+
+<body>
+  <!-- ===================================================================== -->
+  <!-- 1. 受試者識別與訪客雙軌登入覆蓋層                                        -->
+  <!-- ===================================================================== -->
+  <div id="login-overlay" class="fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border-2 border-slate-200 p-6 sm:p-7">
+      <div class="flex items-center gap-3 mb-4">
+        <div class="w-12 h-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center text-2xl shadow-md shrink-0">
+          🔥
+        </div>
+        <div>
+          <span class="inline-block text-xs font-black tracking-wider px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 mb-1">
+            六年級數學・動態表徵互動教材
+          </span>
+          <h1 class="text-xl sm:text-2xl font-black text-slate-900 leading-tight">
+            火柴棒數形規則變化
+          </h1>
+        </div>
+      </div>
+
+      <p class="text-sm font-bold text-slate-600 mb-5 leading-relaxed">
+        請輸入「學生代碼」進入正式練習，或選擇「訪客模式」直接進行課堂示範與自由操作。
+      </p>
+
+      <div class="space-y-3">
+        <label for="student-id-input" class="block text-sm font-black text-slate-800">
+          🎓 學生代碼（正式研究模式）
+        </label>
+        <input
+          id="student-id-input"
+          type="text"
+          inputmode="text"
+          autocomplete="off"
+          placeholder="例如：S01、G6-05"
+          class="w-full min-h-[48px] px-4 rounded-2xl border-2 border-slate-300 focus:border-blue-600 focus:ring-4 focus:ring-blue-100 focus:outline-none text-base font-extrabold text-slate-900 placeholder:text-slate-400"
+        />
+        <div id="login-error-msg" class="hidden text-xs font-extrabold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+          請先輸入學生代碼，再按下確認開始喔！
+        </div>
+
+        <button
+          type="button"
+          onclick="startFormalMode()"
+          class="w-full min-h-[52px] rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-black text-base shadow-lg shadow-blue-200 flex items-center justify-center gap-2 transition"
+        >
+          <span>🚀</span><span>確認代碼並開始練習</span>
+        </button>
+      </div>
+
+      <div class="relative my-5">
+        <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-slate-200"></div></div>
+        <div class="relative flex justify-center text-xs font-bold"><span class="bg-white px-3 text-slate-400">或</span></div>
+      </div>
+
+      <button
+        type="button"
+        onclick="startGuestMode()"
+        class="w-full min-h-[48px] rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-[0.99] text-slate-700 border-2 border-slate-300 font-extrabold text-sm flex items-center justify-center gap-2 transition"
+      >
+        <span>👀</span><span>訪客模式（不輸入編號・不記錄歷程）</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 2. 主應用程式外殼（100dvh 響應式防遮擋佈局）                              -->
+  <!-- ===================================================================== -->
+  <div id="app-shell">
+    <!-- 頂部功能與模式切換列 -->
+    <header class="bg-white border-b-2 border-slate-200 px-2.5 sm:px-4 py-2 flex items-center justify-between gap-2 shrink-0 z-30 shadow-sm">
+      <!-- 左側：標題（教師端隱藏入口：2.5 秒內連點 5 次）與模式切換 -->
+      <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+        <button
+          id="teacher-secret-trigger"
+          type="button"
+          onclick="handleSecretTeacherTap()"
+          class="flex items-center gap-1.5 text-left rounded-xl px-2 py-1 hover:bg-slate-100 active:bg-slate-200 transition shrink-0"
+          title="火柴棒數形規則"
+        >
+          <span class="text-xl sm:text-2xl">🔥</span>
+          <div class="leading-tight">
+            <div class="text-sm sm:text-base font-black text-slate-900 whitespace-nowrap">火柴棒數形規則</div>
+            <div id="header-user-pill" class="text-[10px] sm:text-xs font-bold text-slate-500 whitespace-nowrap">準備中</div>
+          </div>
+        </button>
+
+        <!-- 基礎版（正方形）／進階版（正三角形）切換 -->
+        <div class="flex items-center bg-slate-100 p-1 rounded-2xl border border-slate-200 shrink-0">
+          <button
+            id="btn-mode-square"
+            type="button"
+            onclick="switchMode('square')"
+            class="min-h-[40px] px-2.5 sm:px-3.5 rounded-xl font-black text-xs sm:text-sm transition flex items-center gap-1"
+          >
+            <span>🟧</span><span class="hidden sm:inline">基礎版：</span><span>正方形</span>
+          </button>
+          <button
+            id="btn-mode-triangle"
+            type="button"
+            onclick="switchMode('triangle')"
+            class="min-h-[40px] px-2.5 sm:px-3.5 rounded-xl font-black text-xs sm:text-sm transition flex items-center gap-1"
+          >
+            <span>🔺</span><span class="hidden sm:inline">進階版：</span><span>正三角形</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 右側：題號導覽器、隨機題、提示、撤銷、重置 -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div class="hidden sm:flex items-center bg-slate-100 rounded-xl p-1 border border-slate-200 gap-1">
+          <button
+            type="button"
+            onclick="prevQuestion()"
+            class="min-w-[36px] min-h-[36px] rounded-lg bg-white hover:bg-slate-200 text-slate-700 font-black text-xs flex items-center justify-center transition"
+            aria-label="上一題"
+          >◀</button>
+          <select
+            id="question-select"
+            onchange="handleSelectQuestionDropdown(this.value)"
+            class="min-h-[36px] px-2 rounded-lg bg-white border border-slate-200 text-xs font-black text-slate-800 focus:outline-none focus:border-blue-500 cursor-pointer"
+            aria-label="選擇題號"
+          ></select>
+          <button
+            type="button"
+            onclick="nextQuestion()"
+            class="min-w-[36px] min-h-[36px] rounded-lg bg-white hover:bg-slate-200 text-slate-700 font-black text-xs flex items-center justify-center transition"
+            aria-label="下一題"
+          >▶</button>
+          <button
+            type="button"
+            onclick="loadRandomQuestion()"
+            class="min-h-[36px] px-2.5 rounded-lg bg-purple-100 hover:bg-purple-200 active:scale-95 text-purple-900 border border-purple-300 font-black text-xs flex items-center gap-1 transition"
+            title="隨機產生一題新挑戰"
+          >
+            <span>🎲</span><span class="hidden lg:inline">隨機題</span>
+          </button>
+        </div>
+
+        <button
+          id="btn-hint"
+          type="button"
+          onclick="triggerHint()"
+          class="min-w-[44px] min-h-[44px] px-2.5 sm:px-3.5 rounded-2xl bg-amber-100 hover:bg-amber-200 active:scale-95 text-amber-900 border-2 border-amber-300 font-black text-xs sm:text-sm flex items-center justify-center gap-1 transition shadow-sm"
+          title="給我一步提示"
+        >
+          <span>✨</span><span class="hidden md:inline">提示</span>
+        </button>
+
+        <button
+          id="btn-undo"
+          type="button"
+          onclick="handleUndo()"
+          disabled
+          class="min-w-[44px] min-h-[44px] px-2.5 sm:px-3 rounded-2xl bg-white hover:bg-slate-100 active:scale-95 disabled:opacity-40 text-slate-700 border-2 border-slate-300 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1 transition"
+          title="撤銷上一步"
+        >
+          <span>↩️</span><span class="hidden xl:inline">撤銷</span>
+        </button>
+
+        <button
+          id="btn-reset"
+          type="button"
+          onclick="handleReset()"
+          class="min-w-[44px] min-h-[44px] px-2.5 sm:px-3 rounded-2xl bg-white hover:bg-rose-50 active:scale-95 text-rose-700 border-2 border-rose-200 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1 transition"
+          title="重置回第 1 個圖形"
+        >
+          <span>🔄</span><span class="hidden xl:inline">重置</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 中間主要區域：左側（題目、預測、同步表徵、作答）＋ 右側（動態火柴棒畫布） -->
+    <main class="flex-1 flex flex-col md:flex-row overflow-y-auto md:overflow-hidden min-h-0">
+      <!-- 左側面板 -->
+      <aside class="w-full md:w-[340px] lg:w-[380px] shrink-0 bg-slate-50 border-b-2 md:border-b-0 md:border-r-2 border-slate-200 p-3 flex flex-col gap-2.5 md:overflow-y-auto soft-scroll">
+        <!-- 1. 題目任務卡 -->
+        <section class="bg-white rounded-2xl border-2 border-slate-200 p-3 shadow-sm">
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <span id="trial-badge" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-black bg-blue-100 text-blue-800">基礎版 第 1 題</span>
+            <!-- 手機版題號切換 -->
+            <div class="flex sm:hidden items-center gap-1">
+              <button type="button" onclick="prevQuestion()" class="w-9 h-9 rounded-lg bg-slate-100 font-bold text-slate-700 flex items-center justify-center">◀</button>
+              <button type="button" onclick="nextQuestion()" class="w-9 h-9 rounded-lg bg-slate-100 font-bold text-slate-700 flex items-center justify-center">▶</button>
+              <button type="button" onclick="loadRandomQuestion()" class="px-2.5 h-9 rounded-lg bg-purple-100 font-black text-purple-900 text-xs flex items-center justify-center">🎲</button>
+            </div>
+            <span id="question-tag" class="text-xs font-bold text-slate-500">正推求根數</span>
+          </div>
+          <h2 id="question-title" class="text-base sm:text-lg font-black text-slate-900 leading-snug"></h2>
+          <p id="question-sub" class="text-xs sm:text-sm font-bold text-slate-600 mt-1 leading-relaxed"></p>
+        </section>
+
+        <!-- 2. 非阻斷式預測區（選填，絕不阻斷操作） -->
+        <section class="bg-indigo-50/75 rounded-2xl border-2 border-indigo-200 p-2.5">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-black text-indigo-900 flex items-center gap-1">
+              <span>🔮</span><span>先猜猜看（選填）</span>
+            </span>
+            <span id="prediction-status" class="text-[11px] font-bold text-indigo-600">可跳過</span>
+          </div>
+          <div id="prediction-options" class="grid grid-cols-4 gap-1.5"></div>
+        </section>
+
+        <!-- 3. 同步表徵區（目前數量、同步規律表、雙算式視覺鷹架） -->
+        <section class="bg-white rounded-2xl border-2 border-slate-200 p-3 shadow-sm flex flex-col gap-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-black text-slate-800 flex items-center gap-1">
+              <span>📊</span><span>同步表徵與規律表</span>
+            </span>
+            <button
+              id="btn-toggle-formula"
+              type="button"
+              onclick="toggleFormulaPanel()"
+              class="min-h-[34px] px-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 font-black text-xs transition"
+            >
+              🧮 看規律算式
+            </button>
+          </div>
+
+          <!-- 即時數量雙卡片 -->
+          <div class="grid grid-cols-2 gap-2 text-center">
+            <div class="bg-blue-50 border-2 border-blue-200 rounded-2xl p-2">
+              <div id="sync-shape-label" class="text-[11px] font-bold text-blue-700">目前正方形數量</div>
+              <div class="flex items-baseline justify-center gap-1 mt-0.5">
+                <span id="sync-shape-count" class="text-2xl font-black text-blue-900">1</span>
+                <span class="text-xs font-extrabold text-blue-700">個</span>
+              </div>
+            </div>
+            <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-2 relative">
+              <div class="text-[11px] font-bold text-amber-800">目前火柴棒總數</div>
+              <div class="flex items-baseline justify-center gap-1 mt-0.5">
+                <span id="sync-stick-count" class="text-2xl font-black text-amber-950">4</span>
+                <span class="text-xs font-extrabold text-amber-800">根</span>
+              </div>
+              <span id="sync-delta-badge" class="hidden absolute -top-2 -right-1 px-2 py-0.5 rounded-full bg-red-500 text-white text-[10px] font-black shadow-sm">
+                本次 +3 根
+              </span>
+            </div>
+          </div>
+
+          <!-- 同步規律表（隨操作動態長出，標示紅色 +3 / +2 跳躍） -->
+          <div class="bg-slate-50 rounded-xl border border-slate-200 p-2 overflow-x-auto soft-scroll">
+            <table class="w-full text-center border-collapse text-xs">
+              <thead>
+                <tr id="sync-pattern-thead-row" class="text-slate-500 font-extrabold border-b border-slate-200">
+                  <th id="table-head-shape" class="py-1 px-1.5 text-left whitespace-nowrap">正方形數</th>
+                </tr>
+              </thead>
+              <tbody id="sync-pattern-tbody"></tbody>
+            </table>
+          </div>
+
+          <!-- 可展開收合：雙規律算式鷹架（支援切換並高亮最左側 1 根起點） -->
+          <div id="formula-panel" class="hidden bg-amber-50/90 border-2 border-amber-300 rounded-2xl p-2.5 space-y-2">
+            <div class="grid grid-cols-2 gap-1.5">
+              <button
+                id="btn-formula-a"
+                type="button"
+                onclick="selectFormulaType('baseFirst')"
+                class="min-h-[38px] px-2 rounded-xl font-black text-xs border-2 transition"
+              ></button>
+              <button
+                id="btn-formula-b"
+                type="button"
+                onclick="selectFormulaType('onePlus')"
+                class="min-h-[38px] px-2 rounded-xl font-black text-xs border-2 transition"
+              ></button>
+            </div>
+            <div id="formula-equation-display" class="bg-white rounded-xl border border-amber-200 p-2 text-center text-sm sm:text-base font-black text-slate-900"></div>
+            <div id="formula-explain-display" class="text-[11px] font-bold text-amber-900 leading-relaxed text-center"></div>
+          </div>
+        </section>
+
+        <!-- 4. 自我解釋引導泡泡（可點擊讓共用邊發出青綠色光暈） -->
+        <button
+          id="btn-shared-edge-bubble"
+          type="button"
+          onclick="toggleSharedEdgeHighlight()"
+          class="w-full text-left bg-teal-50 hover:bg-teal-100/80 active:scale-[0.99] rounded-2xl border-2 border-teal-300 p-2.5 flex items-start gap-2 transition shadow-sm"
+        >
+          <span class="text-lg shrink-0 mt-0.5">💡</span>
+          <div class="min-w-0">
+            <div class="text-[11px] font-black text-teal-900 flex items-center justify-between gap-1">
+              <span>想一想・點我看共用邊！</span>
+              <span id="shared-edge-pill" class="px-1.5 py-0.5 rounded-full bg-teal-200/80 text-teal-900 text-[10px] font-black">未亮起</span>
+            </div>
+            <p id="self-explain-text" class="text-xs font-bold text-teal-800 leading-relaxed mt-0.5"></p>
+          </div>
+        </button>
+
+        <!-- 5. 作答區（大按鈕微調＋直接輸入＋檢查答案） -->
+        <section class="bg-white rounded-2xl border-2 border-emerald-300 p-3 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span id="answer-prompt-label" class="text-xs font-black text-emerald-900">✍️ 填入你的答案</span>
+            <button
+              type="button"
+              onclick="fillAnswerFromCanvas()"
+              class="min-h-[32px] px-2.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-black text-[11px] transition"
+            >
+              帶入畫布數量
+            </button>
+          </div>
+
+          <div class="flex items-center gap-1.5 mb-2.5">
+            <button
+              type="button"
+              onclick="stepAnswer(-1)"
+              class="min-w-[46px] min-h-[46px] rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 border-2 border-slate-300 font-black text-xl flex items-center justify-center transition"
+              aria-label="減 1"
+            >−</button>
+
+            <div class="flex-1 flex items-center bg-slate-50 border-2 border-slate-300 focus-within:border-emerald-500 rounded-xl px-2 min-h-[46px]">
+              <input
+                id="answer-input"
+                type="number"
+                inputmode="numeric"
+                min="0"
+                max="200"
+                placeholder="?"
+                class="w-full bg-transparent text-center text-xl font-black text-slate-900 focus:outline-none"
+              />
+              <span id="answer-unit" class="text-sm font-black text-slate-500 shrink-0 pr-1">根</span>
+            </div>
+
+            <button
+              type="button"
+              onclick="stepAnswer(1)"
+              class="min-w-[46px] min-h-[46px] rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 border-2 border-slate-300 font-black text-xl flex items-center justify-center transition"
+              aria-label="加 1"
+            >＋</button>
+          </div>
+
+          <button
+            id="btn-verify"
+            type="button"
+            onclick="handleVerifyAnswer()"
+            class="w-full min-h-[48px] rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-black text-base shadow-md shadow-emerald-200 flex items-center justify-center gap-2 transition"
+          >
+            <span>✅</span><span>檢查答案</span>
+          </button>
+        </section>
+      </aside>
+
+      <!-- 右側動態火柴棒操作區 -->
+      <section class="flex-1 flex flex-col min-w-0 min-h-[340px] md:min-h-0 bg-white overflow-hidden">
+        <!-- 畫布上方工具列：半透明數量遮罩切換鈕 ＋ 放大特寫／看全部切換 -->
+        <div class="bg-slate-50 border-b-2 border-slate-200 px-3 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <!-- 核心必備：看正方形／正三角形數量（半透明色彩遮罩切換鈕） -->
+          <button
+            id="btn-toggle-mask"
+            type="button"
+            onclick="toggleCountMask()"
+            class="min-h-[46px] px-4 rounded-2xl font-black text-sm border-2 flex items-center gap-2 transition shadow-sm active:scale-95"
+          >
+            <span>👁️</span>
+            <span id="btn-toggle-mask-label">看正方形數量</span>
+          </button>
+
+          <!-- 視角切換：看全部（Overview）與放大特寫（Focus Zoom） -->
+          <div class="flex items-center gap-1.5">
+            <button
+              id="btn-view-overview"
+              type="button"
+              onclick="setViewMode('overview')"
+              class="min-h-[44px] px-3 rounded-xl font-extrabold text-xs sm:text-sm border-2 flex items-center gap-1 transition"
+            >
+              <span>🔲</span><span>看全部</span>
+            </button>
+            <button
+              id="btn-view-zoom"
+              type="button"
+              onclick="setViewMode('zoom')"
+              class="min-h-[44px] px-3 rounded-xl font-extrabold text-xs sm:text-sm border-2 flex items-center gap-1 transition"
+            >
+              <span>🔍</span><span>放大特寫</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 放大特寫專用：頂部縮圖導覽列 -->
+        <div id="zoom-minimap-bar" class="hidden bg-blue-50/85 border-b border-blue-200 px-3 py-2 shrink-0">
+          <div class="flex items-center gap-2 overflow-x-auto soft-scroll pb-0.5">
+            <span class="text-[11px] font-black text-blue-800 shrink-0">🗺️ 區段導覽</span>
+            <div id="zoom-minimap-items" class="flex items-center gap-1.5"></div>
+          </div>
+        </div>
+
+        <!-- 溫和回饋橫幅（Toast，絕不使用 alert） -->
+        <div id="feedback-toast" class="hidden mx-3 mt-2 px-3.5 py-2 rounded-2xl border-2 text-xs sm:text-sm font-extrabold flex items-center justify-between gap-2 shrink-0 transition">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="toast-icon" class="text-base shrink-0">✨</span>
+            <span id="toast-text" class="leading-snug"></span>
+          </div>
+          <button type="button" onclick="hideToast()" class="w-8 h-8 rounded-lg hover:bg-black/5 font-black text-xs shrink-0 flex items-center justify-center">✕</button>
+        </div>
+
+        <!-- SVG 火柴棒操作畫布區 -->
+        <div id="canvas-drop-zone" class="flex-1 flex flex-col items-center justify-center p-3 sm:p-4 overflow-hidden relative bg-[radial-gradient(#e2e8f0_1px,transparent_1px)] [background-size:20px_20px]">
+          <!-- 圖例提示條 -->
+          <div class="w-full max-w-4xl flex flex-wrap items-center justify-between gap-2 mb-2 px-2">
+            <div class="flex flex-wrap items-center gap-3 text-xs font-extrabold text-slate-600">
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-5 h-2 rounded-full bg-[#b47b44] inline-block border border-[#7c4a1d]"></span>
+                原有火柴棒
+              </span>
+              <span class="inline-flex items-center gap-1.5 text-red-600">
+                <span class="w-5 h-2 rounded-full bg-[#ef4444] inline-block border border-[#991b1b] shadow-[0_0_6px_rgba(239,68,68,0.6)]"></span>
+                本次新增火柴棒
+              </span>
+              <span id="legend-shared" class="hidden inline-flex items-center gap-1.5 text-teal-700">
+                <span class="w-5 h-2 rounded-full bg-[#14b8a6] inline-block border border-[#0f766e]"></span>
+                共用邊
+              </span>
+            </div>
+            <div id="canvas-status-chip" class="text-xs font-black px-2.5 py-1 rounded-full bg-white/90 border border-slate-200 text-slate-700 shadow-sm">
+              第 1 個正方形（4 根）
+            </div>
+          </div>
+
+          <!-- 響應式 SVG 畫布外框 -->
+          <div id="svg-stage-wrap" class="w-full max-w-5xl flex-1 min-h-[210px] bg-white/95 rounded-3xl border-2 border-slate-200 shadow-inner flex items-center justify-center overflow-hidden relative p-2">
+            <svg id="matchstick-svg" class="w-full h-full touch-lock" viewBox="0 0 600 220" preserveAspectRatio="xMidYMid meet" aria-label="火柴棒動態操作畫布"></svg>
+          </div>
+
+          <!-- 放大特寫底部分頁控制 -->
+          <div id="zoom-nav-footer" class="hidden w-full max-w-xl mt-2.5 flex items-center justify-between gap-2">
+            <button
+              id="btn-zoom-prev"
+              type="button"
+              onclick="shiftZoomChunk(-1)"
+              class="min-h-[44px] px-4 rounded-xl bg-white border-2 border-slate-300 hover:bg-slate-100 disabled:opacity-40 font-black text-xs sm:text-sm text-slate-700"
+            >◀ 往前看</button>
+            <button
+              type="button"
+              onclick="setViewMode('overview')"
+              class="min-h-[44px] px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs sm:text-sm shadow-sm"
+            >🔲 切回看全部</button>
+            <button
+              id="btn-zoom-next"
+              type="button"
+              onclick="shiftZoomChunk(1)"
+              class="min-h-[44px] px-4 rounded-xl bg-white border-2 border-slate-300 hover:bg-slate-100 disabled:opacity-40 font-black text-xs sm:text-sm text-slate-700"
+            >往後看 ▶</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- 底部教具列（支援點擊、拖曳至畫布、單根滑動放置，安全區域防遮擋） -->
+    <footer id="bottom-tray" class="bg-white border-t-2 border-slate-300 px-2.5 sm:px-4 pt-2 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] shrink-0 z-30">
+      <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-center sm:justify-between gap-2">
+        <!-- 核心按鈕：新增 1 個正方形（+3 根）或正三角形（+2 根）（可點擊或拖曳至畫布） -->
+        <button
+          id="btn-add-shape"
+          type="button"
+          data-tray-action="add-shape"
+          class="tray-draggable min-h-[54px] px-4 sm:px-5 rounded-2xl bg-red-500 hover:bg-red-600 active:scale-95 text-white font-black text-sm sm:text-base shadow-md shadow-red-200 border-2 border-red-600 flex items-center justify-center gap-2 transition"
+        >
+          <span>➕</span>
+          <span id="btn-add-shape-label">新增 1 個正方形（+3 根）</span>
+        </button>
+
+        <!-- 移除最後 1 個 -->
+        <button
+          id="btn-remove-shape"
+          type="button"
+          onclick="handleRemoveLastShape()"
+          class="min-h-[54px] px-3.5 sm:px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 disabled:opacity-40 text-slate-800 border-2 border-slate-300 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 transition"
+        >
+          <span>➖</span><span>移除最後 1 個</span>
+        </button>
+
+        <!-- 單根火柴棒逐根操作（支援點擊、拖曳、Swipe-to-Paint 放入灰色實線空槽） -->
+        <button
+          id="btn-single-stick"
+          type="button"
+          data-tray-action="single-stick"
+          class="tray-draggable min-h-[54px] px-3.5 sm:px-4 rounded-2xl border-2 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 transition shadow-sm"
+          title="開啟後右側出現灰色空槽，可點擊、拖曳或手指滑動逐根放入火柴棒"
+        >
+          <span>🪵</span>
+          <span id="btn-single-stick-label">單根火柴棒（逐根排）</span>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 3. 答對高對比回顧與討論彈窗                                              -->
+  <!-- ===================================================================== -->
+  <div id="success-modal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-xl bg-white rounded-3xl border-4 border-emerald-500 shadow-2xl p-5 sm:p-6 max-h-[90dvh] overflow-y-auto soft-scroll">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="w-14 h-14 rounded-2xl bg-emerald-100 border-2 border-emerald-400 flex items-center justify-center text-3xl shrink-0">
+          🎉
+        </div>
+        <div>
+          <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-100 text-emerald-800 mb-1">
+            火柴棒規律破解成功！
+          </span>
+          <h3 id="success-title" class="text-xl sm:text-2xl font-black text-slate-900">太棒了，答對囉！</h3>
+        </div>
+      </div>
+
+      <!-- 具體過程讚美 -->
+      <p id="success-praise" class="text-sm sm:text-base font-bold text-slate-700 bg-emerald-50 border border-emerald-200 rounded-2xl p-3 mb-4 leading-relaxed"></p>
+
+      <!-- 完整數量心像回顧 -->
+      <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-3.5 mb-5">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-black text-slate-700">🧠 完整圖形與算式心像回顧</span>
+          <span id="success-formula-tag" class="text-xs font-black px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800"></span>
+        </div>
+        <div id="success-mini-svg-wrap" class="w-full h-24 bg-white rounded-xl border border-slate-200 flex items-center justify-center p-1 mb-2.5 overflow-hidden"></div>
+        <div id="success-equation-summary" class="text-center text-sm sm:text-base font-black text-slate-900 bg-amber-50 border border-amber-200 rounded-xl py-2 px-3"></div>
+      </div>
+
+      <!-- 雙按鈕：師生檢討討論 ／ 下一題 -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <button
+          type="button"
+          onclick="closeSuccessModalToReview()"
+          class="min-h-[52px] px-4 rounded-2xl bg-white hover:bg-slate-100 active:scale-[0.99] text-slate-800 border-2 border-slate-300 font-black text-sm sm:text-base flex items-center justify-center gap-2 transition"
+        >
+          <span>🔍</span><span>回到操作（師生討論）</span>
+        </button>
+        <button
+          type="button"
+          onclick="goNextFromSuccess()"
+          class="min-h-[52px] px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-black text-sm sm:text-base shadow-lg shadow-emerald-200 flex items-center justify-center gap-2 transition"
+        >
+          <span>🚀</span><span id="btn-success-next-label">下一題</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 4. 教師端隱藏備援面板（連點左上標題 5 次開啟）                             -->
+  <!-- ===================================================================== -->
+  <div id="teacher-panel-modal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-lg bg-white rounded-3xl border-2 border-slate-300 shadow-2xl p-5 sm:p-6 max-h-[90dvh] overflow-y-auto soft-scroll">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2">
+          <span class="text-2xl">🛠️</span>
+          <h3 class="text-lg sm:text-xl font-black text-slate-900">教師端研究資料備援面板</h3>
+        </div>
+        <button type="button" onclick="closeTeacherPanel()" class="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 font-black text-slate-700">✕</button>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2 mb-4 text-center">
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-2.5">
+          <div class="text-[11px] font-bold text-slate-500">目前受試狀態</div>
+          <div id="tp-status" class="text-sm font-black text-slate-900 mt-0.5 truncate">—</div>
+        </div>
+        <div class="bg-blue-50 border border-blue-200 rounded-2xl p-2.5">
+          <div class="text-[11px] font-bold text-blue-700">本機已存筆數</div>
+          <div id="tp-total-count" class="text-lg font-black text-blue-900 mt-0.5">0</div>
+        </div>
+        <div class="bg-amber-50 border border-amber-200 rounded-2xl p-2.5">
+          <div class="text-[11px] font-bold text-amber-700">待同步筆數</div>
+          <div id="tp-unsynced-count" class="text-lg font-black text-amber-900 mt-0.5">0</div>
+        </div>
+      </div>
+
+      <div id="tp-gas-status" class="text-xs font-bold bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 mb-4 text-slate-600"></div>
+      <div id="tp-action-msg" class="hidden text-xs font-extrabold rounded-xl px-3 py-2 mb-4 border"></div>
+
+      <div class="space-y-2.5">
+        <button
+          type="button"
+          onclick="manualSyncToGAS()"
+          class="w-full min-h-[48px] rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-black text-sm flex items-center justify-center gap-2 transition"
+        >
+          <span>☁️</span><span>手動補傳至試算表</span>
+        </button>
+
+        <button
+          type="button"
+          onclick="exportRecordsToCSV()"
+          class="w-full min-h-[48px] rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm flex items-center justify-center gap-2 transition"
+        >
+          <span>📥</span><span>一鍵匯出 CSV（含 UTF-8 BOM）</span>
+        </button>
+
+        <button
+          type="button"
+          onclick="openSwitchUserFromTeacher()"
+          class="w-full min-h-[48px] rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 border-2 border-slate-300 font-black text-sm flex items-center justify-center gap-2 transition"
+        >
+          <span>🔄</span><span>切換學生代碼／訪客模式</span>
+        </button>
+
+        <!-- 清除本機紀錄（畫面內二次確認，絕不使用 confirm()） -->
+        <div class="pt-2 border-t border-slate-200">
+          <button
+            id="btn-clear-step1"
+            type="button"
+            onclick="showClearConfirmStep2()"
+            class="w-full min-h-[46px] rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-700 border-2 border-rose-200 font-black text-sm flex items-center justify-center gap-2 transition"
+          >
+            <span>🗑️</span><span>清除本機紀錄</span>
+          </button>
+
+          <div id="clear-confirm-box" class="hidden bg-rose-50 border-2 border-rose-400 rounded-2xl p-3 space-y-2">
+            <p class="text-xs font-black text-rose-900 text-center">
+              ⚠️ 確定要永久清除本機所有研究紀錄嗎？（建議先匯出 CSV 備份）
+            </p>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" onclick="cancelClearConfirm()" class="min-h-[44px] rounded-xl bg-white border border-slate-300 font-black text-xs text-slate-700">取消</button>
+              <button type="button" onclick="confirmClearLocalRecords()" class="min-h-[44px] rounded-xl bg-rose-600 hover:bg-rose-700 font-black text-xs text-white">確定永久清除</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 拖曳幽靈物件 -->
+  <div id="drag-ghost" class="hidden"></div>
+
+  <!-- ===================================================================== -->
+  <!-- 5. 核心互動、SVG 繪圖與毫秒級研究紀錄腳本                                -->
+  <!-- ===================================================================== -->
+  <script>
+    // =========================================================================
+    // [研究後台串接設定]
+    // 請於部署 Google Apps Script (GAS) 網頁應用程式後，將產生的 /exec 網址貼於下方引號內。
+    // 若網址留空 ("")，系統將自動僅存本機 localStorage 並支援匯出 CSV，不會跳出任何錯誤。
+    // =========================================================================
+    const GAS_WEB_APP_URL = "";
+    const STORAGE_KEY = "grade6_matchstick_rules_rt_logs_v1";
+
+    // =========================================================================
+    // 1. 動態鎖定可視視窗高度（100dvh + visualViewport，防止平板工具列遮擋）
+    // =========================================================================
+    function syncViewportHeight() {
+      const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+      document.documentElement.style.setProperty("--app-height", `${Math.round(vh)}px`);
+    }
+    syncViewportHeight();
+    window.addEventListener("resize", syncViewportHeight);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", syncViewportHeight);
+      window.visualViewport.addEventListener("scroll", syncViewportHeight);
+    }
+
+    // =========================================================================
+    // 2. 雙模式題庫定義（基礎版正方形 8 題 ＋ 進階版正三角形 8 題 ＋ 隨機題）
+    // =========================================================================
+    const MODE_META = {
+      square: {
+        name: "正方形",
+        unitModeLabel: "六年級火柴棒規則-基礎版(正方形)",
+        baseSticks: 4,
+        stepSticks: 3,
+        maxShapes: 16,
+        selfExplain: "為什麼多 1 個正方形，只多 3 根紅色火柴？因為中間有 1 根共用邊！"
+      },
+      triangle: {
+        name: "正三角形",
+        unitModeLabel: "六年級火柴棒規則-進階版(正三角形)",
+        baseSticks: 3,
+        stepSticks: 2,
+        maxShapes: 18,
+        selfExplain: "為什麼多 1 個正三角形，只多 2 根紅色火柴？因為相鄰共用 1 條斜邊！"
+      }
+    };
+
+    // 半透明色彩遮罩輪替色盤（藍、綠、橘、紫、粉、青）
+    const MASK_PALETTE = [
+      { fill: "#3b82f6", badge: "#1d4ed8" }, // 藍
+      { fill: "#22c55e", badge: "#15803d" }, // 綠
+      { fill: "#f97316", badge: "#c2410c" }, // 橘
+      { fill: "#a855f7", badge: "#7e22ce" }, // 紫
+      { fill: "#ec4899", badge: "#be185d" }, // 粉
+      { fill: "#06b6d4", badge: "#0e7490" }  // 青
+    ];
+
+    const CURRICULUM = {
+      square: [
+        { id: "SQ1", num: 1, tag: "正推・3 個", askType: "sticks", targetShapes: 3, ans: 10, choices: [9, 10, 11, 12],
+          title: '排 <span class="text-blue-700">3 個</span>相連的正方形，總共需要幾根火柴棒？',
+          sub: "點下方「➕ 新增 1 個正方形」，觀察每次多出來的 3 根紅色火柴棒！",
+          praise: "你透過實際新增正方形，清楚觀察到每次多 3 根火柴棒，算出 10 根！" },
+        { id: "SQ2", num: 2, tag: "正推・4 個", askType: "sticks", targetShapes: 4, ans: 13, choices: [12, 13, 14, 16],
+          title: '排 <span class="text-blue-700">4 個</span>相連的正方形，總共需要幾根火柴棒？',
+          sub: "排排看並點「👁️ 看正方形數量」確認是不是剛好 4 個喔！",
+          praise: "你先確認了 4 個正方形，再連結每次 +3 的規律算出 13 根，很有條理！" },
+        { id: "SQ3", num: 3, tag: "正推・5 個", askType: "sticks", targetShapes: 5, ans: 16, choices: [15, 16, 17, 20],
+          title: '排 <span class="text-blue-700">5 個</span>相連的正方形，總共需要幾根火柴棒？',
+          sub: "一邊新增正方形，一邊觀察左邊規律表每次怎麼增加！",
+          praise: "你仔細對照畫布與規律表的每次 +3 跳躍，穩穩找出 5 個需要 16 根！" },
+        { id: "SQ4", num: 4, tag: "新增計數・6 個", askType: "sticks", targetShapes: 6, ans: 19, choices: [18, 19, 20, 24],
+          title: '原有 1 個正方形，再新增 <span class="text-red-600">5 個</span>（共 6 個），共需幾根火柴棒？',
+          sub: "想想看：原本 4 根，再新增 5 次「+3 根」會是多少呢？",
+          praise: "你把原本的 4 根加上新增 5 個的 3×5＝15 根，準確算出 19 根！" },
+        { id: "SQ5", num: 5, tag: "正推・7 個", askType: "sticks", targetShapes: 7, ans: 22, choices: [21, 22, 24, 28],
+          title: '排 <span class="text-blue-700">7 個</span>相連的正方形，總共需要幾根火柴棒？',
+          sub: "可以實際排出來，也可以試著點「🧮 看規律算式」一起驗證！",
+          praise: "面對 7 個正方形，你很有耐心地運用 +3 規律算出 22 根，太棒了！" },
+        { id: "SQ6", num: 6, tag: "逆向操作・求個數", askType: "shapes", targetSticks: 19, targetShapes: 6, ans: 6, choices: [5, 6, 7, 8],
+          title: '逆向操作：有 <span class="text-amber-700">19 根</span>火柴棒，可以排幾個相連的正方形？',
+          sub: "一直新增正方形，直到火柴棒總數剛好 19 根，再按「👁️ 看正方形數量」數數看！",
+          praise: "你善用火柴棒總數反推出可以排 6 個正方形，逆向推理非常清楚！" },
+        { id: "SQ7", num: 7, tag: "規律推算・10 個", askType: "sticks", targetShapes: 10, ans: 31, choices: [30, 31, 33, 40],
+          title: '規律推算：排 <span class="text-blue-700">10 個</span>相連的正方形，共需要幾根火柴棒？',
+          sub: "試試看用「1 + 3×10」或「4 + 3×9」推算，再排到 10 個驗證看看！",
+          praise: "你成功用火柴棒規律算出 10 個正方形需要 31 根，規律感大進步！" },
+        { id: "SQ8", num: 8, tag: "進階挑戰・12 個", askType: "sticks", targetShapes: 12, ans: 37, choices: [36, 37, 39, 48],
+          title: '進階挑戰：排 <span class="text-blue-700">12 個</span>相連的正方形，共需要幾根火柴棒？',
+          sub: "基礎版終極挑戰！先用規律算算看，也可以排出來開遮罩確認喔！",
+          praise: "連 12 個正方形的 37 根火柴棒你都穩穩解開，基礎版正方形全破關！" }
+      ],
+      triangle: [
+        { id: "TR1", num: 1, tag: "正推・3 個", askType: "sticks", targetShapes: 3, ans: 7, choices: [6, 7, 8, 9],
+          title: '排 <span class="text-blue-700">3 個</span>相連的正三角形，共需要幾根火柴棒？',
+          sub: "點下方「➕ 新增 1 個正三角形」，觀察每次只多 2 根紅色火柴棒！",
+          praise: "你觀察到相連正三角形每次只多 2 根紅色火柴，很快算出 7 根！" },
+        { id: "TR2", num: 2, tag: "正推・4 個", askType: "sticks", targetShapes: 4, ans: 9, choices: [8, 9, 10, 12],
+          title: '排 <span class="text-blue-700">4 個</span>相連的正三角形，共需要幾根火柴棒？',
+          sub: "正反交錯排成一列，按「👁️ 看正三角形數量」確認有 4 個喔！",
+          praise: "你清楚看出正反交錯的 4 個正三角形只需要 9 根火柴棒，好厲害！" },
+        { id: "TR3", num: 3, tag: "正推・5 個", askType: "sticks", targetShapes: 5, ans: 11, choices: [10, 11, 12, 15],
+          title: '排 <span class="text-blue-700">5 個</span>相連的正三角形，共需要幾根火柴棒？',
+          sub: "對照左邊規律表，看看每次 +2 跳到第 5 個是多少根？",
+          praise: "你結合操作與規律表的 +2 跳躍，準確找出 5 個正三角形要 11 根！" },
+        { id: "TR4", num: 4, tag: "正推・6 個", askType: "sticks", targetShapes: 6, ans: 13, choices: [12, 13, 14, 18],
+          title: '排 <span class="text-blue-700">6 個</span>相連的正三角形，共需要幾根火柴棒？',
+          sub: "原本 3 根，再多 5 個正三角形（5 次 +2 根），一共是幾根呢？",
+          praise: "你把原有 3 根加上 5 次的 +2 根，有條理地算出 13 根！" },
+        { id: "TR5", num: 5, tag: "正推・8 個", askType: "sticks", targetShapes: 8, ans: 17, choices: [16, 17, 18, 24],
+          title: '排 <span class="text-blue-700">8 個</span>相連的正三角形，共需要幾根火柴棒？',
+          sub: "可以開啟「🧮 看規律算式」看看「1 + 2×8」為什麼會等於總根數！",
+          praise: "你順利掌握 8 個相連正三角形需要 17 根火柴棒的規律，超棒！" },
+        { id: "TR6", num: 6, tag: "逆向操作・求個數", askType: "shapes", targetSticks: 15, targetShapes: 7, ans: 7, choices: [5, 6, 7, 8],
+          title: '逆向操作：有 <span class="text-amber-700">15 根</span>火柴棒，可以排幾個相連的正三角形？',
+          sub: "新增正三角形直到總數剛好 15 根，再用「👁️ 看正三角形數量」數出答案！",
+          praise: "你利用 15 根火柴棒反推出剛好可排 7 個正三角形，推理非常清晰！" },
+        { id: "TR7", num: 7, tag: "規律推算・10 個", askType: "sticks", targetShapes: 10, ans: 21, choices: [20, 21, 22, 30],
+          title: '規律推算：排 <span class="text-blue-700">10 個</span>相連的正三角形，共需要幾根火柴棒？',
+          sub: "試著先用「1 + 2×10」算算看，再排出來檢核是不是 21 根！",
+          praise: "你靈活運用「起點 1 根＋每個加 2 根」算出 21 根，思考很精準！" },
+        { id: "TR8", num: 8, tag: "進階挑戰・15 個", askType: "sticks", targetShapes: 15, ans: 31, choices: [30, 31, 32, 45],
+          title: '進階挑戰：排 <span class="text-blue-700">15 個</span>相連的正三角形，共需要幾根火柴棒？',
+          sub: "進階版終極大挑戰！用規律算式推算並操作確認 15 個正三角形吧！",
+          praise: "太佩服你了！連 15 個相連正三角形的 31 根火柴棒你都輕鬆破解！" }
+      ]
+    };
+
+    let randomCounter = 0;
+    function createRandomQuestion(mode) {
+      randomCounter++;
+      const meta = MODE_META[mode];
+      const askReverse = Math.random() < 0.28;
+      const n = Math.floor(Math.random() * 8) + 4; // 4..11
+      const totalSticks = 1 + meta.stepSticks * n;
+
+      if (askReverse) {
+        const choices = Array.from(new Set([n - 1, n, n + 1, n + 2])).sort((a, b) => a - b);
+        return {
+          id: `R_${mode === "square" ? "SQ" : "TR"}${randomCounter}`,
+          num: `隨機 #${randomCounter}`,
+          isRandom: true,
+          tag: "隨機・逆向求個數",
+          askType: "shapes",
+          targetSticks: totalSticks,
+          targetShapes: n,
+          ans: n,
+          choices,
+          title: `隨機挑戰：有 <span class="text-amber-700">${totalSticks} 根</span>火柴棒，可以排幾個相連的${meta.name}？`,
+          sub: `新增${meta.name}直到剛好 ${totalSticks} 根，再開「👁️ 看${meta.name}數量」數數看！`,
+          praise: `隨機新題目也難不倒你！你準確找出 ${totalSticks} 根火柴棒可以排 ${n} 個${meta.name}！`
+        };
+      }
+
+      const choices = Array.from(new Set([totalSticks - meta.stepSticks, totalSticks, totalSticks + 1, totalSticks + meta.stepSticks])).sort((a, b) => a - b);
+      return {
+        id: `R_${mode === "square" ? "SQ" : "TR"}${randomCounter}`,
+        num: `隨機 #${randomCounter}`,
+        isRandom: true,
+        tag: `隨機・${n} 個`,
+        askType: "sticks",
+        targetShapes: n,
+        ans: totalSticks,
+        choices,
+        title: `隨機挑戰：排 <span class="text-blue-700">${n} 個</span>相連的${meta.name}，共需要幾根火柴棒？`,
+        sub: `每次新增 1 個${meta.name}只多 ${meta.stepSticks} 根紅色火柴，試著操作並推算看看！`,
+        praise: `你靠自己的觀察與每次 +${meta.stepSticks} 的規律，順利算出 ${n} 個${meta.name}需要 ${totalSticks} 根！`
+      };
+    }
+
+    // =========================================================================
+    // 3. 全域應用程式狀態與毫秒級 RT 紀錄器
+    // =========================================================================
+    const state = {
+      loggedIn: false,
+      isGuest: false,
+      studentId: "",
+      mode: "square", // 'square' | 'triangle'
+      qIndex: 0,
+      randomQuestion: null,
+
+      // 畫布核心狀態
+      shapeCount: 1,          // 已完成的圖形數量（初始為原始第 1 個）
+      latestAddedIndex: 0,    // 最近一次新增的圖形編號（1-based；0 表示目前沒有紅色標記）
+      animatingStage: 0,      // 依序出現動畫進度（0=未動畫, 1..step=已顯示到第幾根）
+      isAnimating: false,
+      animTimers: [],
+
+      // 單根火柴棒逐根操作狀態（灰色實線空槽，未滿前不計入完成圖形數）
+      singleStickMode: false,
+      partialSticks: new Set(), // 儲存目前灰色空槽已放入的局部火柴棒索引（0..step-1）
+
+      // 視覺鷹架與視角
+      showCountMask: false,
+      showFormulaPanel: false,
+      formulaType: "baseFirst", // 'baseFirst' (4+3*(n-1)) | 'onePlus' (1+3*n)
+      highlightSharedEdges: false,
+      viewMode: "overview",     // 'overview' | 'zoom'
+      zoomChunkIdx: 0,
+
+      // 撤銷堆疊
+      undoStack: [],
+      hintTimeoutId: null,
+
+      // 單題毫秒級認知負荷研究紀錄
+      telemetry: {
+        trialStartPerf: 0,
+        firstActionPerf: null,
+        lastEventPerf: null,
+        maxPauseMs: 0,
+        dragCount: 0,
+        totalDragMs: 0,
+        undoCount: 0,
+        resetCount: 0,
+        predictionChoice: "",
+        events: []
+      }
+    };
+
+    const ZOOM_CHUNK_SIZE = 4;
+
+    // 輕柔 Web Audio 合成音效
+    let audioCtx = null;
+    function playTone(freq = 520, duration = 0.07, type = "sine", volume = 0.055) {
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        if (!audioCtx) audioCtx = new AudioContextClass();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (_) {}
+    }
+
+    function playSuccessChime() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+        setTimeout(() => playTone(f, 0.14, "triangle", 0.07), idx * 90);
+      });
+    }
+
+    function getCurrentQuestion() {
+      if (state.randomQuestion) return state.randomQuestion;
+      return CURRICULUM[state.mode][state.qIndex];
+    }
+
+    function getCurrentTotalSticks() {
+      const meta = MODE_META[state.mode];
+      const baseTotal = 1 + meta.stepSticks * state.shapeCount;
+      return baseTotal + state.partialSticks.size;
+    }
+
+    function clearAnimTimers() {
+      state.animTimers.forEach(id => clearTimeout(id));
+      state.animTimers = [];
+      state.isAnimating = false;
+    }
+
+    // =========================================================================
+    // 4. 毫秒級認知負荷研究紀錄（performance.now + localStorage + GAS Sync）
+    // =========================================================================
+    function initTrialTelemetry() {
+      const now = performance.now();
+      const q = getCurrentQuestion();
+      state.telemetry = {
+        trialStartPerf: now,
+        firstActionPerf: null,
+        lastEventPerf: now,
+        maxPauseMs: 0,
+        dragCount: 0,
+        totalDragMs: 0,
+        undoCount: 0,
+        resetCount: 0,
+        predictionChoice: "",
+        events: [
+          {
+            t: 0,
+            type: "trial_start",
+            el: q.id,
+            detail: `mode=${state.mode}|ask=${q.askType}|ans=${q.ans}`
+          }
+        ]
+      };
+    }
+
+    function logTelemetryEvent(type, el, detail = "") {
+      if (!state.loggedIn) return;
+      const now = performance.now();
+      const tel = state.telemetry;
+      const relMs = Math.max(0, Math.round(now - tel.trialStartPerf));
+
+      if (type !== "trial_start" && tel.firstActionPerf === null) {
+        tel.firstActionPerf = now;
+      }
+      if (tel.lastEventPerf !== null) {
+        const pauseMs = Math.max(0, Math.round(now - tel.lastEventPerf));
+        if (pauseMs > tel.maxPauseMs) tel.maxPauseMs = pauseMs;
+      }
+      tel.lastEventPerf = now;
+
+      tel.events.push({ t: relMs, type, el: String(el), detail: String(detail) });
+    }
+
+    function loadLocalRecords() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function saveLocalRecords(records) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+      } catch (_) {}
+    }
+
+    function recordTrialVerification(isCorrect, userAns) {
+      const now = performance.now();
+      const tel = state.telemetry;
+      const q = getCurrentQuestion();
+
+      logTelemetryEvent("verify", "btn-verify", `correct=${isCorrect ? 1 : 0}|ans=${userAns}`);
+
+      if (state.isGuest || !state.studentId) return;
+
+      const totalRtMs = Math.max(0, Math.round(now - tel.trialStartPerf));
+      const firstActionLatencyMs = tel.firstActionPerf !== null
+        ? Math.max(0, Math.round(tel.firstActionPerf - tel.trialStartPerf))
+        : totalRtMs;
+      const avgDragMs = tel.dragCount > 0 ? Math.round(tel.totalDragMs / tel.dragCount) : 0;
+
+      const record = {
+        timestamp: new Date().toISOString(),
+        student_id: state.studentId,
+        unit_mode: MODE_META[state.mode].unitModeLabel,
+        trial_id: q.id,
+        total_rt_ms: totalRtMs,
+        first_action_latency_ms: firstActionLatencyMs,
+        drag_count: tel.dragCount,
+        avg_drag_ms: avgDragMs,
+        max_pause_ms: tel.maxPauseMs,
+        undo_count: tel.undoCount,
+        reset_count: tel.resetCount,
+        prediction_choice: tel.predictionChoice || "",
+        is_correct: isCorrect ? 1 : 0,
+        event_log_json: JSON.stringify(tel.events),
+        synced: false
+      };
+
+      const records = loadLocalRecords();
+      records.push(record);
+      saveLocalRecords(records);
+      syncPendingRecordsToGAS(false);
+    }
+
+    async function syncPendingRecordsToGAS(showPanelFeedback = false) {
+      if (!GAS_WEB_APP_URL || !GAS_WEB_APP_URL.trim()) {
+        if (showPanelFeedback) {
+          setTeacherPanelMsg("目前 GAS_WEB_APP_URL 留空，資料已安全存於本機，請使用下方「匯出 CSV」下載。", "amber");
+        }
+        return;
+      }
+      if (!navigator.onLine) {
+        if (showPanelFeedback) {
+          setTeacherPanelMsg("目前處於離線狀態，待連上網路後系統將自動補傳至試算表。", "amber");
+        }
+        return;
+      }
+
+      const records = loadLocalRecords();
+      const pendingIdx = [];
+      records.forEach((r, i) => { if (!r.synced) pendingIdx.push(i); });
+
+      if (pendingIdx.length === 0) {
+        if (showPanelFeedback) setTeacherPanelMsg("所有本機紀錄皆已同步完成！", "emerald");
+        return;
+      }
+
+      let okCount = 0;
+      for (const idx of pendingIdx) {
+        const { synced, ...payload } = records[idx];
+        try {
+          await fetch(GAS_WEB_APP_URL.trim(), {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify(payload)
+          });
+          records[idx].synced = true;
+          okCount++;
+        } catch (_) {}
+      }
+
+      saveLocalRecords(records);
+      refreshTeacherPanelStats();
+      if (showPanelFeedback) {
+        setTeacherPanelMsg(`已補傳 ${okCount} 筆紀錄至 Google 試算表！`, "emerald");
+      }
+    }
+
+    window.addEventListener("online", () => syncPendingRecordsToGAS(false));
+
+    // =========================================================================
+    // 5. 受試者雙軌登入與教師端隱藏備援面板（2.5 秒內連點 5 次）
+    // =========================================================================
+    function startFormalMode() {
+      const input = document.getElementById("student-id-input");
+      const err = document.getElementById("login-error-msg");
+      const code = (input.value || "").trim();
+      if (!code) {
+        err.classList.remove("hidden");
+        input.focus();
+        playTone(260, 0.08, "sine", 0.05);
+        return;
+      }
+      err.classList.add("hidden");
+      state.loggedIn = true;
+      state.isGuest = false;
+      state.studentId = code;
+      document.getElementById("login-overlay").classList.add("hidden");
+      updateHeaderUserPill();
+      resetQuestionWorkspace();
+      playTone(587, 0.08, "triangle", 0.06);
+    }
+
+    function startGuestMode() {
+      document.getElementById("login-error-msg").classList.add("hidden");
+      state.loggedIn = true;
+      state.isGuest = true;
+      state.studentId = "";
+      document.getElementById("login-overlay").classList.add("hidden");
+      updateHeaderUserPill();
+      resetQuestionWorkspace();
+      playTone(523, 0.08, "sine", 0.05);
+    }
+
+    function updateHeaderUserPill() {
+      const pill = document.getElementById("header-user-pill");
+      if (state.isGuest) {
+        pill.textContent = "👀 訪客模式（不記錄）";
+        pill.className = "text-[10px] sm:text-xs font-bold text-slate-500 whitespace-nowrap";
+      } else {
+        pill.textContent = `🎓 代碼：${state.studentId}`;
+        pill.className = "text-[10px] sm:text-xs font-black text-blue-700 whitespace-nowrap";
+      }
+    }
+
+    let secretTapTimes = [];
+    function handleSecretTeacherTap() {
+      const now = Date.now();
+      secretTapTimes = secretTapTimes.filter(t => now - t <= 2500);
+      secretTapTimes.push(now);
+      if (secretTapTimes.length >= 5) {
+        secretTapTimes = [];
+        openTeacherPanel();
+      }
+    }
+
+    function openTeacherPanel() {
+      cancelClearConfirm();
+      document.getElementById("tp-action-msg").classList.add("hidden");
+      refreshTeacherPanelStats();
+      document.getElementById("teacher-panel-modal").classList.remove("hidden");
+    }
+
+    function closeTeacherPanel() {
+      document.getElementById("teacher-panel-modal").classList.add("hidden");
+    }
+
+    function refreshTeacherPanelStats() {
+      const records = loadLocalRecords();
+      const unsynced = records.filter(r => !r.synced).length;
+      document.getElementById("tp-status").textContent = state.isGuest ? "訪客模式" : (state.studentId || "未登入");
+      document.getElementById("tp-total-count").textContent = String(records.length);
+      document.getElementById("tp-unsynced-count").textContent = String(unsynced);
+
+      const gasEl = document.getElementById("tp-gas-status");
+      gasEl.textContent = (GAS_WEB_APP_URL && GAS_WEB_APP_URL.trim())
+        ? `🔗 GAS 串接狀態：已設定試算表接收網址（目前${navigator.onLine ? "線上" : "離線"}）`
+        : "💾 GAS 串接狀態：純本機暫存模式（GAS_WEB_APP_URL 留空），可隨時匯出 CSV。";
+    }
+
+    function setTeacherPanelMsg(text, tone = "blue") {
+      const el = document.getElementById("tp-action-msg");
+      const styles = {
+        blue: "bg-blue-50 border-blue-300 text-blue-900",
+        emerald: "bg-emerald-50 border-emerald-300 text-emerald-900",
+        amber: "bg-amber-50 border-amber-300 text-amber-900",
+        rose: "bg-rose-50 border-rose-300 text-rose-900"
+      };
+      el.className = `text-xs font-extrabold rounded-xl px-3 py-2 mb-4 border ${styles[tone] || styles.blue}`;
+      el.textContent = text;
+      el.classList.remove("hidden");
+    }
+
+    function manualSyncToGAS() { syncPendingRecordsToGAS(true); }
+
+    function exportRecordsToCSV() {
+      const records = loadLocalRecords();
+      if (records.length === 0) {
+        setTeacherPanelMsg("目前本機尚無正式模式研究紀錄可匯出。", "amber");
+        return;
+      }
+      const headers = [
+        "timestamp", "student_id", "unit_mode", "trial_id",
+        "total_rt_ms", "first_action_latency_ms", "drag_count", "avg_drag_ms",
+        "max_pause_ms", "undo_count", "reset_count", "prediction_choice",
+        "is_correct", "event_log_json"
+      ];
+      const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const csv = "\uFEFF" + [
+        headers.join(","),
+        ...records.map(r => headers.map(h => esc(r[h])).join(","))
+      ].join("\r\n");
+
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `grade6_matchstick_RT_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      setTeacherPanelMsg(`已成功匯出 ${records.length} 筆研究紀錄（UTF-8 BOM CSV）！`, "emerald");
+    }
+
+    function openSwitchUserFromTeacher() {
+      closeTeacherPanel();
+      document.getElementById("student-id-input").value = state.studentId || "";
+      document.getElementById("login-overlay").classList.remove("hidden");
+    }
+
+    function showClearConfirmStep2() {
+      document.getElementById("btn-clear-step1").classList.add("hidden");
+      document.getElementById("clear-confirm-box").classList.remove("hidden");
+    }
+
+    function cancelClearConfirm() {
+      document.getElementById("clear-confirm-box").classList.add("hidden");
+      document.getElementById("btn-clear-step1").classList.remove("hidden");
+    }
+
+    function confirmClearLocalRecords() {
+      try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+      cancelClearConfirm();
+      refreshTeacherPanelStats();
+      setTeacherPanelMsg("已永久清除本機暫存的研究紀錄。", "rose");
+    }
+
+    // =========================================================================
+    // 6. 題目切換與核心火柴棒操作（依序出現動畫、紅色標記、單根放置、遮罩）
+    // =========================================================================
+    function switchMode(newMode) {
+      if (state.mode === newMode) return;
+      state.mode = newMode;
+      state.randomQuestion = null;
+      state.qIndex = 0;
+      loadQuestion(0);
+    }
+
+    function handleSelectQuestionDropdown(val) {
+      if (val === "random") { loadRandomQuestion(); return; }
+      loadQuestion(Number(val));
+    }
+
+    function loadRandomQuestion() {
+      state.randomQuestion = createRandomQuestion(state.mode);
+      resetQuestionWorkspace();
+      showToast("已產生一題全新隨機火柴棒挑戰！先觀察新增的紅色火柴棒吧！", "🎲", "indigo");
+    }
+
+    function loadQuestion(idx) {
+      const list = CURRICULUM[state.mode];
+      state.randomQuestion = null;
+      state.qIndex = (idx + list.length) % list.length;
+      resetQuestionWorkspace();
+    }
+
+    function prevQuestion() {
+      if (state.randomQuestion) { loadQuestion(state.qIndex); return; }
+      loadQuestion(state.qIndex - 1);
+    }
+
+    function nextQuestion() {
+      if (state.randomQuestion) { loadRandomQuestion(); return; }
+      loadQuestion(state.qIndex + 1);
+    }
+
+    function resetQuestionWorkspace() {
+      clearAnimTimers();
+      state.shapeCount = 1;
+      state.latestAddedIndex = 0;
+      state.animatingStage = 0;
+      state.singleStickMode = false;
+      state.partialSticks = new Set();
+      state.showCountMask = false;
+      state.showFormulaPanel = false;
+      state.formulaType = "baseFirst";
+      state.highlightSharedEdges = false;
+      state.viewMode = "overview";
+      state.zoomChunkIdx = 0;
+      state.undoStack = [];
+
+      const ansInput = document.getElementById("answer-input");
+      if (ansInput) ansInput.value = "";
+
+      clearHintHalo();
+      hideToast();
+      initTrialTelemetry();
+      renderAll();
+    }
+
+    function pushUndoSnapshot() {
+      state.undoStack.push({
+        shapeCount: state.shapeCount,
+        latestAddedIndex: state.latestAddedIndex,
+        partialSticks: new Set(state.partialSticks),
+        singleStickMode: state.singleStickMode
+      });
+      if (state.undoStack.length > 40) state.undoStack.shift();
+      updateUndoButton();
+    }
+
+    function updateUndoButton() {
+      const btn = document.getElementById("btn-undo");
+      if (btn) btn.disabled = state.undoStack.length === 0;
+    }
+
+    function handleUndo() {
+      if (state.undoStack.length === 0) return;
+      clearAnimTimers();
+      const snap = state.undoStack.pop();
+      state.shapeCount = snap.shapeCount;
+      state.latestAddedIndex = snap.latestAddedIndex;
+      state.partialSticks = new Set(snap.partialSticks);
+      state.singleStickMode = snap.singleStickMode;
+      state.animatingStage = 0;
+
+      state.telemetry.undoCount++;
+      logTelemetryEvent("undo", "btn-undo", `shapes=${state.shapeCount}`);
+      playTone(330, 0.06, "sine", 0.05);
+      renderAll();
+    }
+
+    function handleReset() {
+      clearAnimTimers();
+      pushUndoSnapshot();
+      state.shapeCount = 1;
+      state.latestAddedIndex = 0;
+      state.animatingStage = 0;
+      state.partialSticks = new Set();
+      state.singleStickMode = false;
+      state.viewMode = "overview";
+      state.zoomChunkIdx = 0;
+      clearHintHalo();
+
+      state.telemetry.resetCount++;
+      logTelemetryEvent("reset", "btn-reset", "reset_to_1");
+      playTone(280, 0.08, "sine", 0.06);
+      showToast(`已重置回原始第 1 個${MODE_META[state.mode].name}，重新排排看吧！`, "🔄", "slate");
+      renderAll();
+    }
+
+    // ★ 核心互動：新增 1 個正方形（+3 根）或正三角形（+2 根），舊紅色先恢復原木棕，新火柴棒每根間隔 220ms 依序出現並標紅
+    function triggerAddOneShape(source = "tap") {
+      const meta = MODE_META[state.mode];
+      if (state.shapeCount >= meta.maxShapes) {
+        showToast(`畫布已經排滿 ${meta.maxShapes} 個${meta.name}囉，可以試著用規律算式推算更多個！`, "✨", "amber");
+        return;
+      }
+
+      // 若前一次動畫仍在播，先直接完成它
+      clearAnimTimers();
+      pushUndoSnapshot();
+
+      state.partialSticks.clear();
+      state.shapeCount += 1;
+      state.latestAddedIndex = state.shapeCount; // 只有最新這個圖形呈現紅色，舊的自動變回原木棕
+      state.isAnimating = true;
+      state.animatingStage = 1;
+
+      if (state.viewMode === "zoom") {
+        state.zoomChunkIdx = Math.floor((state.shapeCount - 1) / ZOOM_CHUNK_SIZE);
+      }
+
+      if (source === "tap") {
+        logTelemetryEvent("tap", "btn-add-shape", `shapes=${state.shapeCount}|sticks=${getCurrentTotalSticks()}`);
+      }
+
+      playTone(520, 0.07, "triangle", 0.06);
+      renderAll();
+
+      // 依序出現第 2 根、第 3 根（間隔 220ms）
+      for (let step = 2; step <= meta.stepSticks; step++) {
+        const timerId = setTimeout(() => {
+          state.animatingStage = step;
+          playTone(520 + (step - 1) * 90, 0.07, "triangle", 0.06);
+          renderSvgCanvas();
+        }, (step - 1) * 220);
+        state.animTimers.push(timerId);
+      }
+
+      // 動畫結束：若遮罩為開啟狀態，立刻亮出新圖形的半透明色彩遮罩與編號
+      const endTimer = setTimeout(() => {
+        state.isAnimating = false;
+        state.animatingStage = 0;
+        renderSvgCanvas();
+      }, meta.stepSticks * 220 + 60);
+      state.animTimers.push(endTimer);
+    }
+
+    function handleRemoveLastShape() {
+      if (state.shapeCount <= 1 && state.partialSticks.size === 0) return;
+      clearAnimTimers();
+      pushUndoSnapshot();
+      if (state.partialSticks.size > 0) {
+        state.partialSticks.clear();
+      } else if (state.shapeCount > 1) {
+        state.shapeCount -= 1;
+        state.latestAddedIndex = state.shapeCount > 1 ? state.shapeCount : 0;
+      }
+      logTelemetryEvent("tap", "btn-remove-shape", `shapes=${state.shapeCount}`);
+      playTone(340, 0.06, "sine", 0.05);
+      renderAll();
+    }
+
+    function toggleSingleStickMode() {
+      const meta = MODE_META[state.mode];
+      if (!state.singleStickMode && state.shapeCount >= meta.maxShapes) {
+        showToast(`畫布已經排滿 ${meta.maxShapes} 個囉！`, "✨", "amber");
+        return;
+      }
+      clearAnimTimers();
+      state.singleStickMode = !state.singleStickMode;
+      if (!state.singleStickMode) state.partialSticks.clear();
+      logTelemetryEvent("tap", "btn-single-stick", `active=${state.singleStickMode}`);
+      playTone(480, 0.06, "sine", 0.05);
+      renderAll();
+      if (state.singleStickMode) {
+        showToast(`已顯示右側灰色空槽！點擊、拖曳或用手指滑過 ${meta.stepSticks} 條灰線放入紅色火柴棒吧！`, "🪵", "blue");
+      }
+    }
+
+    function placePartialStick(slotIdx, recordSnap = true, source = "tap") {
+      const meta = MODE_META[state.mode];
+      if (state.shapeCount >= meta.maxShapes) return false;
+      if (state.partialSticks.has(slotIdx)) return false;
+
+      if (recordSnap) pushUndoSnapshot();
+      state.partialSticks.add(slotIdx);
+      playTone(540 + slotIdx * 80, 0.07, "triangle", 0.06);
+      if (source === "tap") logTelemetryEvent("tap", `ghost_slot_${slotIdx}`, `placed=${state.partialSticks.size}/${meta.stepSticks}`);
+
+      // 若放滿 3 根（正方形）或 2 根（正三角形），即完成 1 個新圖形並將它標為最新紅色組
+      if (state.partialSticks.size >= meta.stepSticks) {
+        state.partialSticks.clear();
+        state.shapeCount += 1;
+        state.latestAddedIndex = state.shapeCount;
+        playTone(784, 0.1, "triangle", 0.07);
+        showToast(`太棒了！你親手放滿 ${meta.stepSticks} 根紅色火柴棒，完成第 ${state.shapeCount} 個${meta.name}！`, "🔥", "emerald");
+      }
+      renderAll();
+      return true;
+    }
+
+    // ★ 核心必備：半透明色彩遮罩切換
+    function toggleCountMask() {
+      state.showCountMask = !state.showCountMask;
+      logTelemetryEvent("tap", "btn-toggle-mask", `mask=${state.showCountMask}`);
+      playTone(state.showCountMask ? 600 : 420, 0.07, "sine", 0.06);
+      renderAll();
+    }
+
+    function toggleFormulaPanel() {
+      state.showFormulaPanel = !state.showFormulaPanel;
+      logTelemetryEvent("tap", "btn-toggle-formula", `open=${state.showFormulaPanel}`);
+      renderSyncPanel();
+      renderSvgCanvas();
+    }
+
+    function selectFormulaType(type) {
+      state.formulaType = type;
+      logTelemetryEvent("tap", `formula_${type}`, "switch_formula");
+      playTone(500, 0.05, "sine", 0.05);
+      renderSyncPanel();
+      renderSvgCanvas();
+    }
+
+    function toggleSharedEdgeHighlight() {
+      state.highlightSharedEdges = !state.highlightSharedEdges;
+      logTelemetryEvent("tap", "btn-shared-edge", `highlight=${state.highlightSharedEdges}`);
+      playTone(560, 0.07, "sine", 0.06);
+      renderSyncPanel();
+      renderSvgCanvas();
+    }
+
+    function setViewMode(mode, chunkIdx = null) {
+      state.viewMode = mode;
+      if (chunkIdx !== null) {
+        state.zoomChunkIdx = chunkIdx;
+      } else if (mode === "zoom") {
+        state.zoomChunkIdx = Math.floor((state.shapeCount - 1) / ZOOM_CHUNK_SIZE);
+      }
+      clearHintHalo();
+      logTelemetryEvent("tap", `view_${mode}`, `chunk=${state.zoomChunkIdx + 1}`);
+      renderAll();
+    }
+
+    function shiftZoomChunk(delta) {
+      const totalChunks = Math.max(1, Math.ceil((state.shapeCount + (state.singleStickMode ? 1 : 0)) / ZOOM_CHUNK_SIZE));
+      state.zoomChunkIdx = Math.max(0, Math.min(totalChunks - 1, state.zoomChunkIdx + delta));
+      renderAll();
+    }
+
+    // 非阻斷式預測選擇
+    function handleSelectPrediction(val) {
+      const q = getCurrentQuestion();
+      const unit = q.askType === "sticks" ? "根" : "個";
+      state.telemetry.predictionChoice = `${val}${unit}`;
+      logTelemetryEvent("predict", `pred_${val}`, `choice=${val}${unit}`);
+      playTone(540, 0.06, "sine", 0.05);
+      renderPredictionCard();
+      showToast(`你預測答案是 ${val} ${unit}！來排排火柴棒驗證看看吧！`, "🔮", "indigo");
+    }
+
+    function stepAnswer(delta) {
+      const input = document.getElementById("answer-input");
+      const cur = parseInt(input.value, 10);
+      const next = isNaN(cur) ? Math.max(0, delta > 0 ? 1 : 0) : Math.max(0, Math.min(200, cur + delta));
+      input.value = String(next);
+      playTone(460, 0.04, "sine", 0.04);
+    }
+
+    function fillAnswerFromCanvas() {
+      const q = getCurrentQuestion();
+      const val = q.askType === "sticks" ? getCurrentTotalSticks() : state.shapeCount;
+      document.getElementById("answer-input").value = String(val);
+      logTelemetryEvent("tap", "btn-fill-from-canvas", `val=${val}`);
+      playTone(520, 0.06, "sine", 0.05);
+    }
+
+    // =========================================================================
+    // 7. 鷹架提示與答案檢核（含看全部心像檢核與正向回饋彈窗）
+    // =========================================================================
+    function clearHintHalo() {
+      if (state.hintTimeoutId) {
+        clearTimeout(state.hintTimeoutId);
+        state.hintTimeoutId = null;
+      }
+      document.querySelectorAll(".hint-halo").forEach(el => el.classList.remove("hint-halo"));
+    }
+
+    function applyHintHalo(selector) {
+      clearHintHalo();
+      const el = document.querySelector(selector);
+      if (el) {
+        el.classList.add("hint-halo");
+        state.hintTimeoutId = setTimeout(clearHintHalo, 4500);
+      }
+    }
+
+    function triggerHint() {
+      const q = getCurrentQuestion();
+      const meta = MODE_META[state.mode];
+      logTelemetryEvent("tap", "btn-hint", `shapes=${state.shapeCount}|view=${state.viewMode}`);
+      playTone(660, 0.08, "sine", 0.06);
+
+      if (state.viewMode === "zoom") {
+        applyHintHalo("#btn-view-overview");
+        showToast("先點「🔲 看全部」總覽所有的火柴棒與圖形，再來檢查答案喔！", "✨", "amber");
+        return;
+      }
+
+      if (state.shapeCount < q.targetShapes && q.targetShapes <= meta.maxShapes) {
+        applyHintHalo("#btn-add-shape");
+        showToast(
+          q.askType === "sticks"
+            ? `目前有 ${state.shapeCount} 個${meta.name}，題目要排 ${q.targetShapes} 個！點下方紅色「➕ 新增」按鈕排排看！`
+            : `目前有 ${getCurrentTotalSticks()} 根火柴棒，繼續按「➕ 新增」直到剛好 ${q.targetSticks} 根喔！`,
+          "🔥",
+          "amber"
+        );
+        return;
+      }
+
+      if (!state.showCountMask) {
+        applyHintHalo("#btn-toggle-mask");
+        showToast(`點一下「👁️ 看${meta.name}數量」，彩色遮罩會幫你一眼數出有幾個喔！`, "👁️", "amber");
+        return;
+      }
+
+      applyHintHalo("#btn-toggle-formula");
+      showToast(`打開「🧮 看規律算式」檢查看看，再把答案填入左下角按「✅ 檢查答案」吧！`, "🧮", "amber");
+    }
+
+    function handleVerifyAnswer() {
+      const q = getCurrentQuestion();
+      const meta = MODE_META[state.mode];
+
+      // 整體心像檢核：若在放大特寫中，先引導切回看全部
+      if (state.viewMode === "zoom") {
+        applyHintHalo("#btn-view-overview");
+        playTone(360, 0.1, "sine", 0.06);
+        showToast("檢查答案前，請先點「🔲 看全部」檢視所有火柴棒的完整排列喔！", "🔲", "amber");
+        return;
+      }
+
+      const rawVal = document.getElementById("answer-input").value.trim();
+      if (rawVal === "") {
+        applyHintHalo("#answer-input");
+        playTone(320, 0.08, "sine", 0.05);
+        showToast("請先在左下角輸入你的答案，或點「帶入畫布數量」喔！", "✍️", "amber");
+        return;
+      }
+
+      const userAns = parseInt(rawVal, 10);
+      const isCorrect = userAns === q.ans;
+      recordTrialVerification(isCorrect, userAns);
+
+      if (isCorrect) {
+        playSuccessChime();
+        openSuccessModal(q);
+      } else {
+        playTone(270, 0.11, "sine", 0.05);
+        applyHintHalo("#btn-toggle-mask");
+        const unit = q.askType === "sticks" ? "根" : "個";
+        showToast(
+          `你填的是 ${userAns} ${unit}，再一起檢查看看喔！可以開啟「👁️ 看${meta.name}數量」遮罩或對照左邊規律表再試一次！`,
+          "💪",
+          "amber"
+        );
+      }
+    }
+
+    function openSuccessModal(q) {
+      const meta = MODE_META[state.mode];
+      const unit = q.askType === "sticks" ? "根火柴棒" : `個${meta.name}`;
+      const n = q.targetShapes;
+      const totalSticks = 1 + meta.stepSticks * n;
+
+      document.getElementById("success-title").textContent = `答對了！答案就是 ${q.ans} ${unit}！`;
+      document.getElementById("success-praise").textContent = q.praise;
+      document.getElementById("success-formula-tag").textContent = `${n} 個${meta.name} ＝ ${totalSticks} 根火柴棒`;
+      document.getElementById("success-equation-summary").textContent =
+        `規律算式：${meta.baseSticks} ＋ ${meta.stepSticks} × (${n} − 1) ＝ ${totalSticks}　（或 1 ＋ ${meta.stepSticks} × ${n} ＝ ${totalSticks}）`;
+
+      // 在回顧彈窗繪製精簡心像 SVG
+      const miniWrap = document.getElementById("success-mini-svg-wrap");
+      miniWrap.innerHTML = `<svg class="w-full h-full" preserveAspectRatio="xMidYMid meet">${buildMatchstickSvgInner(state.mode, Math.min(n, 12), {
+        latestAddedIndex: n <= 12 ? n : 0,
+        showMask: true,
+        interactive: false
+      }).inner}</svg>`;
+      const miniSvg = miniWrap.querySelector("svg");
+      const vb = buildMatchstickSvgInner(state.mode, Math.min(n, 12), { showMask: true }).viewBox;
+      miniSvg.setAttribute("viewBox", vb);
+
+      const list = CURRICULUM[state.mode];
+      const nextLabel = document.getElementById("btn-success-next-label");
+      if (state.randomQuestion) {
+        nextLabel.textContent = "再抽一題隨機題";
+      } else if (state.qIndex === list.length - 1 && state.mode === "square") {
+        nextLabel.textContent = "挑戰進階版：正三角形！";
+      } else if (state.qIndex === list.length - 1 && state.mode === "triangle") {
+        nextLabel.textContent = "抽一題隨機挑戰";
+      } else {
+        nextLabel.textContent = "下一題";
+      }
+
+      document.getElementById("success-modal").classList.remove("hidden");
+    }
+
+    function closeSuccessModalToReview() {
+      document.getElementById("success-modal").classList.add("hidden");
+      showToast("已回到操作畫面，可以和老師一起討論火柴棒的規律喔！", "🔍", "blue");
+    }
+
+    function goNextFromSuccess() {
+      document.getElementById("success-modal").classList.add("hidden");
+      const list = CURRICULUM[state.mode];
+      if (state.randomQuestion) {
+        loadRandomQuestion();
+      } else if (state.qIndex === list.length - 1 && state.mode === "square") {
+        switchMode("triangle");
+      } else if (state.qIndex === list.length - 1 && state.mode === "triangle") {
+        loadRandomQuestion();
+      } else {
+        loadQuestion(state.qIndex + 1);
+      }
+    }
+
+    function showToast(text, icon = "✨", tone = "blue") {
+      const box = document.getElementById("feedback-toast");
+      const styles = {
+        blue: "bg-blue-50 border-blue-300 text-blue-900",
+        amber: "bg-amber-50 border-amber-400 text-amber-950",
+        emerald: "bg-emerald-50 border-emerald-400 text-emerald-950",
+        indigo: "bg-indigo-50 border-indigo-300 text-indigo-950",
+        slate: "bg-slate-100 border-slate-300 text-slate-800"
+      };
+      box.className = `mx-3 mt-2 px-3.5 py-2 rounded-2xl border-2 text-xs sm:text-sm font-extrabold flex items-center justify-between gap-2 shrink-0 transition ${styles[tone] || styles.blue}`;
+      document.getElementById("toast-icon").textContent = icon;
+      document.getElementById("toast-text").textContent = text;
+      box.classList.remove("hidden");
+    }
+
+    function hideToast() {
+      document.getElementById("feedback-toast").classList.add("hidden");
+    }
+
+    // =========================================================================
+    // 8. 高精度 SVG 火柴棒繪圖引擎（正方形與正反交錯正三角形、半透明遮罩與動畫）
+    // =========================================================================
+    function renderSingleMatchstickSVG(x1, y1, x2, y2, styleType = "wood", animate = false) {
+      // 縮短端點 5px 讓接角清晰呈現一根一根火柴棒的真實感
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len;
+      const uy = dy / len;
+      const pad = 5.5;
+      const sx = x1 + ux * pad;
+      const sy = y1 + uy * pad;
+      const ex = x2 - ux * pad;
+      const ey = y2 - uy * pad;
+      const headX = ex - ux * 3.5;
+      const headY = ey - uy * 3.5;
+
+      let shaftColor = "#c88d55";
+      let borderColor = "#7c4a1d";
+      let headColor = "#7f1d1d";
+      let glowHtml = "";
+
+      if (styleType === "red") {
+        shaftColor = "#ef4444";
+        borderColor = "#991b1b";
+        headColor = "#7f1d1d";
+        glowHtml = `<line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="#ef4444" stroke-width="14" stroke-linecap="round" opacity="0.28" />`;
+      } else if (styleType === "shared") {
+        shaftColor = "#14b8a6";
+        borderColor = "#0f766e";
+        headColor = "#115e59";
+        glowHtml = `<line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="#14b8a6" stroke-width="14" stroke-linecap="round" opacity="0.32" />`;
+      } else if (styleType === "startOne") {
+        shaftColor = "#f59e0b";
+        borderColor = "#b45309";
+        headColor = "#92400e";
+        glowHtml = `<line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="#f59e0b" stroke-width="15" stroke-linecap="round" opacity="0.35" />`;
+      }
+
+      const cls = animate ? 'class="stick-appear"' : "";
+      return `
+        <g ${cls}>
+          ${glowHtml}
+          <line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="${borderColor}" stroke-width="9.5" stroke-linecap="round" />
+          <line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="${shaftColor}" stroke-width="6.5" stroke-linecap="round" />
+          <circle cx="${headX}" cy="${headY}" r="5.2" fill="${headColor}" stroke="#ffffff" stroke-width="1.2" />
+        </g>
+      `;
+    }
+
+    function renderGhostSlotSVG(x1, y1, x2, y2, slotIdx) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len;
+      const uy = dy / len;
+      const sx = x1 + ux * 6;
+      const sy = y1 + uy * 6;
+      const ex = x2 - ux * 6;
+      const ey = y2 - uy * 6;
+      const mx = (sx + ex) / 2;
+      const my = (sy + ey) / 2;
+
+      return `
+        <g class="ghost-slot-hit cursor-pointer" data-ghost-slot="${slotIdx}">
+          <!-- 寬大透明熱區確保觸控友善 (>=44px 體感) -->
+          <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="transparent" stroke-width="32" stroke-linecap="round" />
+          <!-- 灰色實線 #94a3b8 槽位提示 -->
+          <line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="#94a3b8" stroke-width="6" stroke-linecap="round" opacity="0.75" />
+          <circle cx="${mx}" cy="${my}" r="10" fill="#ffffff" stroke="#94a3b8" stroke-width="2" />
+          <text x="${mx}" y="${my + 4}" text-anchor="middle" font-size="11" font-weight="900" fill="#64748b">+</text>
+        </g>
+      `;
+    }
+
+    function buildMatchstickSvgInner(mode, shapeCount, opts = {}) {
+      const {
+        latestAddedIndex = 0,
+        animatingStage = 0,
+        isAnimating = false,
+        showMask = false,
+        highlightShared = false,
+        highlightStartOne = false,
+        showGhostNext = false,
+        partialSticks = new Set(),
+        viewRange = null // [startIdx1Based, endIdx1Based]
+      } = opts;
+
+      let maskLayer = "";
+      let stickLayer = "";
+      let ghostLayer = "";
+
+      if (mode === "square") {
+        const S = 84;
+        const padX = 34;
+        const topY = 58;
+        const botY = topY + S;
+        const totalDisplay = shapeCount + (showGhostNext ? 1 : 0);
+
+        // 決定 viewBox（看全部 vs 放大特寫）
+        let vbX = 0;
+        let vbW = Math.max(padX * 2 + totalDisplay * S, 320);
+        if (viewRange) {
+          const [startIdx, endIdx] = viewRange;
+          vbX = Math.max(0, padX + (startIdx - 1) * S - 28);
+          vbW = Math.max((endIdx - startIdx + 1) * S + 56, 260);
+        }
+        const viewBox = `${vbX} 10 ${vbW} 185`;
+
+        // 1. 半透明色彩遮罩層（位於火柴棒下方，不遮擋火柴棒）
+        if (showMask) {
+          for (let i = 1; i <= shapeCount; i++) {
+            if (isAnimating && i === latestAddedIndex) continue; // 動畫結束後才亮出遮罩
+            const x = padX + (i - 1) * S;
+            const col = MASK_PALETTE[(i - 1) % MASK_PALETTE.length];
+            maskLayer += `
+              <g>
+                <rect x="${x + 4}" y="${topY + 4}" width="${S - 8}" height="${S - 8}" rx="8" fill="${col.fill}" fill-opacity="0.3" />
+                <circle cx="${x + S / 2}" cy="${topY + S / 2}" r="18" fill="${col.badge}" stroke="#ffffff" stroke-width="2.5" />
+                <text x="${x + S / 2}" y="${topY + S / 2 + 6}" text-anchor="middle" font-size="17" font-weight="900" fill="#ffffff">${i}</text>
+              </g>
+            `;
+          }
+        }
+
+        // 2. 第 1 個正方形（原始 4 根）
+        const x0 = padX;
+        const leftStyle = highlightStartOne ? "startOne" : "wood";
+        stickLayer += renderSingleMatchstickSVG(x0, topY, x0, botY, leftStyle, false); // 左邊（起點 1 根）
+        stickLayer += renderSingleMatchstickSVG(x0, topY, x0 + S, topY, "wood", false); // 上邊
+        stickLayer += renderSingleMatchstickSVG(x0, botY, x0 + S, botY, "wood", false); // 下邊
+        const right1Style = (highlightShared && shapeCount >= 2) ? "shared" : "wood";
+        stickLayer += renderSingleMatchstickSVG(x0 + S, topY, x0 + S, botY, right1Style, false); // 右邊
+
+        // 3. 第 2..N 個正方形（每次 +3 根：上邊 → 右邊 → 下邊）
+        for (let i = 2; i <= shapeCount; i++) {
+          const x = padX + (i - 1) * S;
+          const isLatest = i === latestAddedIndex;
+          const isAnimThis = isAnimating && isLatest;
+          const baseStyle = isLatest ? "red" : "wood";
+          const rightStyle = (highlightShared && i < shapeCount) ? "shared" : baseStyle;
+
+          const sticks = [
+            { x1: x, y1: topY, x2: x + S, y2: topY, st: baseStyle },       // 1. 上邊
+            { x1: x + S, y1: topY, x2: x + S, y2: botY, st: rightStyle },  // 2. 右邊
+            { x1: x, y1: botY, x2: x + S, y2: botY, st: baseStyle }        // 3. 下邊
+          ];
+
+          sticks.forEach((s, idx) => {
+            if (!isAnimThis || animatingStage >= idx + 1) {
+              stickLayer += renderSingleMatchstickSVG(s.x1, s.y1, s.x2, s.y2, s.st, isAnimThis && animatingStage === idx + 1);
+            }
+          });
+        }
+
+        // 4. 單根火柴棒模式的灰色實線空槽（第 shapeCount+1 個正方形）
+        if (showGhostNext) {
+          const gx = padX + shapeCount * S;
+          const ghostDefs = [
+            [gx, topY, gx + S, topY],
+            [gx + S, topY, gx + S, botY],
+            [gx, botY, gx + S, botY]
+          ];
+          ghostDefs.forEach((coords, idx) => {
+            if (partialSticks.has(idx)) {
+              stickLayer += renderSingleMatchstickSVG(coords[0], coords[1], coords[2], coords[3], "red", true);
+            } else {
+              ghostLayer += renderGhostSlotSVG(coords[0], coords[1], coords[2], coords[3], idx);
+            }
+          });
+        }
+
+        return { viewBox, inner: maskLayer + ghostLayer + stickLayer };
+      }
+
+      // === 進階版：正三角形（正反交錯排列 △ ▽ △ ▽...） ===
+      const L = 86;
+      const H = Math.round(L * Math.sqrt(3) / 2); // ~74
+      const padX = 34;
+      const topY = 60;
+      const botY = topY + H;
+      const totalDisplay = shapeCount + (showGhostNext ? 1 : 0);
+
+      let vbX = 0;
+      let vbW = Math.max(padX * 2 + (totalDisplay + 1) * (L / 2) + 12, 320);
+      if (viewRange) {
+        const [startIdx, endIdx] = viewRange;
+        vbX = Math.max(0, padX + (startIdx - 1) * (L / 2) - 26);
+        vbW = Math.max((endIdx - startIdx + 2) * (L / 2) + 54, 260);
+      }
+      const viewBox = `${vbX} 10 ${vbW} 185`;
+
+      // 輔助函式：計算第 i 個（1-based）正三角形的三頂點與重心
+      function triCoords(i) {
+        const isUp = i % 2 === 1;
+        const leftX = padX + (i - 1) * (L / 2);
+        if (isUp) {
+          const p1 = [leftX, botY];
+          const p2 = [leftX + L / 2, topY];
+          const p3 = [leftX + L, botY];
+          return { isUp, p1, p2, p3, cx: leftX + L / 2, cy: botY - H * 0.36 };
+        } else {
+          const p1 = [leftX, topY];
+          const p2 = [leftX + L, topY];
+          const p3 = [leftX + L / 2, botY];
+          return { isUp, p1, p2, p3, cx: leftX + L / 2, cy: topY + H * 0.36 };
+        }
+      }
+
+      // 1. 半透明色彩遮罩層
+      if (showMask) {
+        for (let i = 1; i <= shapeCount; i++) {
+          if (isAnimating && i === latestAddedIndex) continue;
+          const t = triCoords(i);
+          const col = MASK_PALETTE[(i - 1) % MASK_PALETTE.length];
+          const pts = `${t.p1[0]},${t.p1[1]} ${t.p2[0]},${t.p2[1]} ${t.p3[0]},${t.p3[1]}`;
+          maskLayer += `
+            <g>
+              <polygon points="${pts}" fill="${col.fill}" fill-opacity="0.3" />
+              <circle cx="${t.cx}" cy="${t.cy}" r="15.5" fill="${col.badge}" stroke="#ffffff" stroke-width="2.2" />
+              <text x="${t.cx}" y="${t.cy + 5.5}" text-anchor="middle" font-size="15" font-weight="900" fill="#ffffff">${i}</text>
+            </g>
+          `;
+        }
+      }
+
+      // 2. 第 1 個正三角形（朝上 △，原始 3 根：左斜邊、底邊、右斜邊）
+      const t1 = triCoords(1);
+      const startStyle = highlightStartOne ? "startOne" : "wood";
+      stickLayer += renderSingleMatchstickSVG(t1.p1[0], t1.p1[1], t1.p2[0], t1.p2[1], startStyle, false); // 左斜邊（起點 1 根）
+      stickLayer += renderSingleMatchstickSVG(t1.p1[0], t1.p1[1], t1.p3[0], t1.p3[1], "wood", false);       // 底邊
+      const r1Style = (highlightShared && shapeCount >= 2) ? "shared" : "wood";
+      stickLayer += renderSingleMatchstickSVG(t1.p2[0], t1.p2[1], t1.p3[0], t1.p3[1], r1Style, false);       // 右斜邊
+
+      // 3. 第 2..N 個正三角形（每次 +2 根：橫邊 → 右斜邊）
+      for (let i = 2; i <= shapeCount; i++) {
+        const t = triCoords(i);
+        const isLatest = i === latestAddedIndex;
+        const isAnimThis = isAnimating && isLatest;
+        const baseStyle = isLatest ? "red" : "wood";
+        const rightSlantStyle = (highlightShared && i < shapeCount) ? "shared" : baseStyle;
+
+        const sticks = t.isUp
+          ? [
+              { x1: t.p1[0], y1: t.p1[1], x2: t.p3[0], y2: t.p3[1], st: baseStyle },      // 1. 下橫邊
+              { x1: t.p2[0], y1: t.p2[1], x2: t.p3[0], y2: t.p3[1], st: rightSlantStyle } // 2. 右斜邊
+            ]
+          : [
+              { x1: t.p1[0], y1: t.p1[1], x2: t.p2[0], y2: t.p2[1], st: baseStyle },      // 1. 上橫邊
+              { x1: t.p2[0], y1: t.p2[1], x2: t.p3[0], y2: t.p3[1], st: rightSlantStyle } // 2. 右斜邊
+            ];
+
+        sticks.forEach((s, idx) => {
+          if (!isAnimThis || animatingStage >= idx + 1) {
+            stickLayer += renderSingleMatchstickSVG(s.x1, s.y1, s.x2, s.y2, s.st, isAnimThis && animatingStage === idx + 1);
+          }
+        });
+      }
+
+      // 4. 單根火柴棒模式灰色實線空槽
+      if (showGhostNext) {
+        const tg = triCoords(shapeCount + 1);
+        const ghostDefs = tg.isUp
+          ? [
+              [tg.p1[0], tg.p1[1], tg.p3[0], tg.p3[1]],
+              [tg.p2[0], tg.p2[1], tg.p3[0], tg.p3[1]]
+            ]
+          : [
+              [tg.p1[0], tg.p1[1], tg.p2[0], tg.p2[1]],
+              [tg.p2[0], tg.p2[1], tg.p3[0], tg.p3[1]]
+            ];
+        ghostDefs.forEach((coords, idx) => {
+          if (partialSticks.has(idx)) {
+            stickLayer += renderSingleMatchstickSVG(coords[0], coords[1], coords[2], coords[3], "red", true);
+          } else {
+            ghostLayer += renderGhostSlotSVG(coords[0], coords[1], coords[2], coords[3], idx);
+          }
+        });
+      }
+
+      return { viewBox, inner: maskLayer + ghostLayer + stickLayer };
+    }
+
+    // =========================================================================
+    // 9. 畫面渲染整合（頂部、題目、預測、同步表徵、畫布、底部教具）
+    // =========================================================================
+    function renderAll() {
+      renderHeaderControls();
+      renderQuestionCard();
+      renderPredictionCard();
+      renderSyncPanel();
+      renderCanvasControls();
+      renderSvgCanvas();
+      renderBottomTray();
+      updateUndoButton();
+    }
+
+    function renderHeaderControls() {
+      const btnSq = document.getElementById("btn-mode-square");
+      const btnTr = document.getElementById("btn-mode-triangle");
+      if (state.mode === "square") {
+        btnSq.className = "min-h-[40px] px-2.5 sm:px-3.5 rounded-xl font-black text-xs sm:text-sm transition flex items-center gap-1 bg-blue-600 text-white shadow-sm";
+        btnTr.className = "min-h-[40px] px-2.5 sm:px-3.5 rounded-xl font-black text-xs sm:text-sm transition flex items-center gap-1 text-slate-600 hover:bg-white";
+      } else {
+        btnTr.className = "min-h-[40px] px-2.5 sm:px-3.5 rounded-xl font-black text-xs sm:text-sm transition flex items-center gap-1 bg-indigo-600 text-white shadow-sm";
+        btnSq.className = "min-h-[40px] px-2.5 sm:px-3.5 rounded-xl font-black text-xs sm:text-sm transition flex items-center gap-1 text-slate-600 hover:bg-white";
+      }
+
+      const sel = document.getElementById("question-select");
+      const list = CURRICULUM[state.mode];
+      let opts = list.map((item, i) =>
+        `<option value="${i}" ${!state.randomQuestion && i === state.qIndex ? "selected" : ""}>第 ${item.num} 題・${item.tag}</option>`
+      ).join("");
+      if (state.randomQuestion) {
+        opts += `<option value="random" selected>🎲 ${state.randomQuestion.tag}</option>`;
+      }
+      sel.innerHTML = opts;
+    }
+
+    function renderQuestionCard() {
+      const q = getCurrentQuestion();
+      const meta = MODE_META[state.mode];
+      const prefix = state.mode === "square" ? "基礎版" : "進階版";
+      document.getElementById("trial-badge").textContent = q.isRandom
+        ? `${prefix} ${q.num}`
+        : `${prefix} 第 ${q.num} / ${CURRICULUM[state.mode].length} 題`;
+      document.getElementById("question-tag").textContent = q.tag;
+      document.getElementById("question-title").innerHTML = q.title;
+      document.getElementById("question-sub").textContent = q.sub;
+      document.getElementById("self-explain-text").textContent = meta.selfExplain;
+      document.getElementById("answer-unit").textContent = q.askType === "sticks" ? "根" : "個";
+      document.getElementById("answer-prompt-label").textContent =
+        q.askType === "sticks" ? "✍️ 總共需要幾根火柴棒？" : `✍️ 可以排幾個${meta.name}？`;
+    }
+
+    function renderPredictionCard() {
+      const q = getCurrentQuestion();
+      const unit = q.askType === "sticks" ? "根" : "個";
+      const chosen = state.telemetry.predictionChoice;
+      document.getElementById("prediction-status").textContent = chosen ? `已猜：${chosen}` : "可跳過";
+
+      document.getElementById("prediction-options").innerHTML = q.choices.map(val => {
+        const label = `${val}${unit}`;
+        const active = chosen === label;
+        return `
+          <button
+            type="button"
+            onclick="handleSelectPrediction(${val})"
+            class="min-h-[44px] rounded-xl border-2 font-black text-xs sm:text-sm transition active:scale-95 ${
+              active
+                ? "border-indigo-600 bg-indigo-600 text-white shadow-sm"
+                : "border-indigo-200 bg-white text-indigo-900 hover:bg-indigo-100"
+            }"
+          >${val} ${unit}</button>
+        `;
+      }).join("");
+    }
+
+    function renderSyncPanel() {
+      const meta = MODE_META[state.mode];
+      const n = state.shapeCount;
+      const sticks = getCurrentTotalSticks();
+
+      document.getElementById("sync-shape-label").textContent = `目前${meta.name}數量`;
+      document.getElementById("sync-shape-count").textContent = String(n);
+      document.getElementById("sync-stick-count").textContent = String(sticks);
+
+      const deltaBadge = document.getElementById("sync-delta-badge");
+      if (state.latestAddedIndex > 1) {
+        deltaBadge.textContent = `本次 +${meta.stepSticks} 根`;
+        deltaBadge.classList.remove("hidden");
+      } else {
+        deltaBadge.classList.add("hidden");
+      }
+
+      // 共用邊按鈕狀態
+      const sharedPill = document.getElementById("shared-edge-pill");
+      const legendShared = document.getElementById("legend-shared");
+      if (state.highlightSharedEdges) {
+        sharedPill.textContent = "已亮起 ✨";
+        sharedPill.className = "px-1.5 py-0.5 rounded-full bg-teal-600 text-white text-[10px] font-black";
+        legendShared.classList.remove("hidden");
+      } else {
+        sharedPill.textContent = "點我亮起";
+        sharedPill.className = "px-1.5 py-0.5 rounded-full bg-teal-200/80 text-teal-900 text-[10px] font-black";
+        legendShared.classList.add("hidden");
+      }
+
+      // 同步規律表（顯示 1..n，若超過 6 個則顯示前 2 個與最後 4 個）
+      const displayNums = [];
+      if (n <= 6) {
+        for (let i = 1; i <= n; i++) displayNums.push(i);
+      } else {
+        displayNums.push(1, 2, "…", n - 2, n - 1, n);
+      }
+
+      const theadRow = document.getElementById("sync-pattern-thead-row");
+      if (theadRow) {
+        theadRow.innerHTML = `<th id="table-head-shape" class="py-1 px-1.5 text-left whitespace-nowrap text-slate-600">${meta.name}數</th>` +
+          displayNums.map(v => `<th class="py-1 px-1.5 font-black ${v === n ? "text-blue-700 bg-blue-50 rounded-t-lg" : "text-slate-700"}">${v === "…" ? "⋯" : `${v}個`}</th>`).join("");
+      }
+
+      const tbody = document.getElementById("sync-pattern-tbody");
+      if (tbody) {
+        const stickCells = displayNums.map(v => {
+          if (v === "…") return `<td class="py-1 px-1 text-slate-400 font-bold">⋯</td>`;
+          const val = 1 + meta.stepSticks * v;
+          return `<td class="py-1 px-1.5 font-black ${v === n ? "text-amber-900 bg-amber-50" : "text-slate-800"}">${val}根</td>`;
+        }).join("");
+
+        const diffCells = displayNums.map(v => {
+          if (v === "…") return `<td class="py-0.5 px-1 text-slate-400">⋯</td>`;
+          if (v === 1) return `<td class="py-0.5 px-1 text-[10px] font-bold text-slate-400">起點</td>`;
+          return `<td class="py-0.5 px-1 text-[10px] font-black text-red-600">+${meta.stepSticks}</td>`;
+        }).join("");
+
+        tbody.innerHTML = `
+          <tr class="border-b border-slate-200/80">
+            <td class="py-1 px-1.5 text-left font-bold text-slate-600 whitespace-nowrap">火柴棒</td>
+            ${stickCells}
+          </tr>
+          <tr>
+            <td class="py-0.5 px-1.5 text-left text-[10px] font-bold text-red-600 whitespace-nowrap">每次增加</td>
+            ${diffCells}
+          </tr>
+        `;
+      }
+
+      // 規律算式展開面板
+      const formulaPanel = document.getElementById("formula-panel");
+      const btnToggleFormula = document.getElementById("btn-toggle-formula");
+      if (btnToggleFormula) {
+        btnToggleFormula.textContent = state.showFormulaPanel ? "🧮 收合算式" : "🧮 看規律算式";
+      }
+
+      if (formulaPanel) {
+        if (state.showFormulaPanel) {
+          formulaPanel.classList.remove("hidden");
+          const btnA = document.getElementById("btn-formula-a");
+          const btnB = document.getElementById("btn-formula-b");
+          const eqDisplay = document.getElementById("formula-equation-display");
+          const expDisplay = document.getElementById("formula-explain-display");
+
+          const isBase = state.formulaType === "baseFirst";
+          btnA.textContent = `${meta.baseSticks} ＋ ${meta.stepSticks}×(n−1)`;
+          btnB.textContent = `1 ＋ ${meta.stepSticks}×n`;
+
+          btnA.className = isBase
+            ? "min-h-[38px] px-2 rounded-xl font-black text-xs border-2 transition bg-amber-500 text-white border-amber-600 shadow-sm"
+            : "min-h-[38px] px-2 rounded-xl font-black text-xs border-2 transition bg-white text-amber-900 border-amber-300 hover:bg-amber-100";
+          btnB.className = !isBase
+            ? "min-h-[38px] px-2 rounded-xl font-black text-xs border-2 transition bg-amber-500 text-white border-amber-600 shadow-sm"
+            : "min-h-[38px] px-2 rounded-xl font-black text-xs border-2 transition bg-white text-amber-900 border-amber-300 hover:bg-amber-100";
+
+          const curFullSticks = 1 + meta.stepSticks * n;
+          if (isBase) {
+            eqDisplay.innerHTML = `${meta.baseSticks} ＋ <span class="text-red-600">${meta.stepSticks}</span> × (${n} − 1) ＝ <span class="text-blue-700">${curFullSticks}</span> 根`;
+            expDisplay.textContent = `先算第 1 個${meta.name}（${meta.baseSticks} 根），後面每多 1 個就加 ${meta.stepSticks} 根！`;
+          } else {
+            eqDisplay.innerHTML = `<span class="text-amber-600">1</span> ＋ <span class="text-red-600">${meta.stepSticks}</span> × ${n} ＝ <span class="text-blue-700">${curFullSticks}</span> 根`;
+            expDisplay.textContent = `畫布最左側金色起點 1 根，之後每個${meta.name}都剛好配 ${meta.stepSticks} 根！`;
+          }
+        } else {
+          formulaPanel.classList.add("hidden");
+        }
+      }
+    }
+
+    function renderCanvasControls() {
+      const meta = MODE_META[state.mode];
+
+      // 半透明色彩遮罩切換鈕
+      const btnMask = document.getElementById("btn-toggle-mask");
+      const maskLabel = document.getElementById("btn-toggle-mask-label");
+      if (state.showCountMask) {
+        btnMask.className = "min-h-[46px] px-4 rounded-2xl font-black text-sm border-2 flex items-center gap-2 transition shadow-md active:scale-95 bg-indigo-600 text-white border-indigo-700 ring-2 ring-indigo-200";
+        maskLabel.textContent = `隱藏${meta.name}數量遮罩`;
+      } else {
+        btnMask.className = "min-h-[46px] px-4 rounded-2xl font-black text-sm border-2 flex items-center gap-2 transition shadow-sm active:scale-95 bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border-indigo-300";
+        maskLabel.textContent = `看${meta.name}數量`;
+      }
+
+      // 看全部 vs 放大特寫按鈕
+      const btnOver = document.getElementById("btn-view-overview");
+      const btnZoom = document.getElementById("btn-view-zoom");
+      if (state.viewMode === "overview") {
+        btnOver.className = "min-h-[44px] px-3 rounded-xl font-black text-xs sm:text-sm border-2 flex items-center gap-1 transition bg-blue-600 text-white border-blue-700 shadow-sm";
+        btnZoom.className = "min-h-[44px] px-3 rounded-xl font-extrabold text-xs sm:text-sm border-2 flex items-center gap-1 transition bg-white text-slate-700 border-slate-300 hover:bg-slate-100";
+      } else {
+        btnZoom.className = "min-h-[44px] px-3 rounded-xl font-black text-xs sm:text-sm border-2 flex items-center gap-1 transition bg-blue-600 text-white border-blue-700 shadow-sm";
+        btnOver.className = "min-h-[44px] px-3 rounded-xl font-extrabold text-xs sm:text-sm border-2 flex items-center gap-1 transition bg-white text-slate-700 border-slate-300 hover:bg-slate-100";
+      }
+
+      // 畫布狀態膠囊
+      const chip = document.getElementById("canvas-status-chip");
+      if (chip) {
+        const partialTxt = state.partialSticks.size > 0 ? `（＋進行中 ${state.partialSticks.size}/${meta.stepSticks} 根）` : "";
+        chip.textContent = `目前 ${state.shapeCount} 個${meta.name}・共 ${getCurrentTotalSticks()} 根火柴棒${partialTxt}`;
+      }
+
+      // 放大特寫縮圖導覽與底部分頁
+      const minimapBar = document.getElementById("zoom-minimap-bar");
+      const minimapItems = document.getElementById("zoom-minimap-items");
+      const zoomFooter = document.getElementById("zoom-nav-footer");
+      const btnPrev = document.getElementById("btn-zoom-prev");
+      const btnNext = document.getElementById("btn-zoom-next");
+
+      if (state.viewMode === "zoom") {
+        const totalDisplay = state.shapeCount + (state.singleStickMode && state.shapeCount < meta.maxShapes ? 1 : 0);
+        const totalChunks = Math.max(1, Math.ceil(totalDisplay / ZOOM_CHUNK_SIZE));
+        state.zoomChunkIdx = Math.max(0, Math.min(totalChunks - 1, state.zoomChunkIdx));
+
+        minimapBar.classList.remove("hidden");
+        zoomFooter.classList.remove("hidden");
+        btnPrev.disabled = state.zoomChunkIdx <= 0;
+        btnNext.disabled = state.zoomChunkIdx >= totalChunks - 1;
+
+        let html = "";
+        for (let c = 0; c < totalChunks; c++) {
+          const sIdx = c * ZOOM_CHUNK_SIZE + 1;
+          const eIdx = Math.min((c + 1) * ZOOM_CHUNK_SIZE, totalDisplay);
+          const active = c === state.zoomChunkIdx;
+          html += `
+            <button
+              type="button"
+              onclick="setViewMode('zoom', ${c})"
+              class="min-h-[40px] px-3 rounded-xl border-2 font-black text-xs shrink-0 transition ${
+                active
+                  ? "bg-blue-600 text-white border-blue-700 shadow-sm"
+                  : "bg-white text-slate-700 border-slate-300 hover:bg-blue-100"
+              }"
+            >第 ${sIdx}～${eIdx} 個</button>
+          `;
+        }
+        minimapItems.innerHTML = html;
+      } else {
+        minimapBar.classList.add("hidden");
+        zoomFooter.classList.add("hidden");
+      }
+    }
+
+    function renderSvgCanvas() {
+      const svg = document.getElementById("matchstick-svg");
+      if (!svg) return;
+      const meta = MODE_META[state.mode];
+      const showGhostNext = state.singleStickMode && state.shapeCount < meta.maxShapes;
+
+      let viewRange = null;
+      if (state.viewMode === "zoom") {
+        const totalDisplay = state.shapeCount + (showGhostNext ? 1 : 0);
+        const startIdx = state.zoomChunkIdx * ZOOM_CHUNK_SIZE + 1;
+        const endIdx = Math.min((state.zoomChunkIdx + 1) * ZOOM_CHUNK_SIZE, Math.max(startIdx, totalDisplay));
+        viewRange = [startIdx, endIdx];
+      }
+
+      const res = buildMatchstickSvgInner(state.mode, state.shapeCount, {
+        latestAddedIndex: state.latestAddedIndex,
+        animatingStage: state.animatingStage,
+        isAnimating: state.isAnimating,
+        showMask: state.showCountMask,
+        highlightShared: state.highlightSharedEdges,
+        highlightStartOne: state.showFormulaPanel && state.formulaType === "onePlus",
+        showGhostNext,
+        partialSticks: state.partialSticks,
+        viewRange
+      });
+
+      svg.setAttribute("viewBox", res.viewBox);
+      svg.innerHTML = res.inner;
+    }
+
+    function renderBottomTray() {
+      const meta = MODE_META[state.mode];
+      const btnAdd = document.getElementById("btn-add-shape");
+      const btnAddLabel = document.getElementById("btn-add-shape-label");
+      const btnRemove = document.getElementById("btn-remove-shape");
+      const btnSingle = document.getElementById("btn-single-stick");
+      const btnSingleLabel = document.getElementById("btn-single-stick-label");
+
+      btnAddLabel.textContent = `新增 1 個${meta.name}（+${meta.stepSticks} 根）`;
+      btnAdd.disabled = state.shapeCount >= meta.maxShapes;
+      btnAdd.classList.toggle("opacity-50", state.shapeCount >= meta.maxShapes);
+
+      btnRemove.disabled = state.shapeCount <= 1 && state.partialSticks.size === 0;
+
+      if (state.singleStickMode) {
+        btnSingle.className = "tray-draggable min-h-[54px] px-3.5 sm:px-4 rounded-2xl border-2 border-amber-600 bg-amber-500 text-white ring-4 ring-amber-200 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 transition shadow-md";
+        btnSingleLabel.textContent = `單根火柴棒（已放 ${state.partialSticks.size}/${meta.stepSticks} 根）`;
+      } else {
+        btnSingle.className = "tray-draggable min-h-[54px] px-3.5 sm:px-4 rounded-2xl border-2 border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-950 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 transition shadow-sm";
+        btnSingleLabel.textContent = "單根火柴棒（逐根排）";
+      }
+    }
+
+    // =========================================================================
+    // 10. 統一 Pointer / Touch 事件引擎（支援點擊、底部教具拖曳、手指滑動連續放置）
+    // =========================================================================
+    const pointerState = {
+      mode: null, // 'tray' | 'swipeGhost'
+      pointerId: null,
+      action: null,
+      startX: 0,
+      startY: 0,
+      isDragging: false,
+      dragStartPerf: 0,
+      swipedSlots: new Set(),
+      swipeSnapPushed: false
+    };
+
+    function buildTrayGhostHtml(action) {
+      const meta = MODE_META[state.mode];
+      if (action === "add-shape") {
+        return `<div class="px-4 py-2.5 rounded-2xl bg-red-500 border-4 border-white text-white font-black text-sm shadow-xl flex items-center gap-1.5"><span>🔥</span><span>+1 個${meta.name}（+${meta.stepSticks} 根）</span></div>`;
+      }
+      return `<div class="px-4 py-2.5 rounded-2xl bg-amber-500 border-4 border-white text-white font-black text-sm shadow-xl flex items-center gap-1.5"><span>🪵</span><span>單根火柴棒</span></div>`;
+    }
+
+    document.addEventListener("pointerdown", (e) => {
+      if (e.button !== undefined && e.button !== 0) return;
+
+      // 1. 底部教具按鈕（點擊或拖曳至畫布）
+      const trayBtn = e.target.closest("[data-tray-action]");
+      if (trayBtn && !trayBtn.disabled) {
+        pointerState.mode = "tray";
+        pointerState.pointerId = e.pointerId;
+        pointerState.action = trayBtn.dataset.trayAction;
+        pointerState.startX = e.clientX;
+        pointerState.startY = e.clientY;
+        pointerState.isDragging = false;
+        pointerState.dragStartPerf = performance.now();
+        return;
+      }
+
+      // 2. 畫布灰色實線空槽（點擊或手指滑動連續放滿）
+      const ghostSlot = e.target.closest("[data-ghost-slot]");
+      if (ghostSlot) {
+        const slotIdx = Number(ghostSlot.dataset.ghostSlot);
+        pointerState.mode = "swipeGhost";
+        pointerState.pointerId = e.pointerId;
+        pointerState.swipedSlots = new Set();
+        pointerState.swipeSnapPushed = false;
+
+        if (placePartialStick(slotIdx, true, "tap")) {
+          pointerState.swipeSnapPushed = true;
+          pointerState.swipedSlots.add(slotIdx);
+        }
+      }
+    });
+
+    document.addEventListener("pointermove", (e) => {
+      if (pointerState.pointerId !== e.pointerId) return;
+
+      if (pointerState.mode === "tray") {
+        const dist = Math.hypot(e.clientX - pointerState.startX, e.clientY - pointerState.startY);
+        if (!pointerState.isDragging && dist > 10) {
+          pointerState.isDragging = true;
+          logTelemetryEvent("drag_start", `tray_${pointerState.action}`, "from_bottom_tray");
+          const ghost = document.getElementById("drag-ghost");
+          ghost.innerHTML = buildTrayGhostHtml(pointerState.action);
+          ghost.classList.remove("hidden");
+        }
+        if (pointerState.isDragging) {
+          const ghost = document.getElementById("drag-ghost");
+          ghost.style.left = `${e.clientX}px`;
+          ghost.style.top = `${e.clientY}px`;
+        }
+        return;
+      }
+
+      if (pointerState.mode === "swipeGhost") {
+        const under = document.elementFromPoint(e.clientX, e.clientY);
+        const slotEl = under ? under.closest("[data-ghost-slot]") : null;
+        if (!slotEl) return;
+        const slotIdx = Number(slotEl.dataset.ghostSlot);
+        if (pointerState.swipedSlots.has(slotIdx)) return;
+
+        const needSnap = !pointerState.swipeSnapPushed;
+        if (placePartialStick(slotIdx, needSnap, "tap")) {
+          pointerState.swipeSnapPushed = true;
+          pointerState.swipedSlots.add(slotIdx);
+        }
+      }
+    });
+
+    function finishPointer(e) {
+      if (pointerState.pointerId !== e.pointerId) return;
+
+      if (pointerState.mode === "tray") {
+        const ghost = document.getElementById("drag-ghost");
+        ghost.classList.add("hidden");
+
+        if (pointerState.isDragging) {
+          const dragMs = Math.max(0, Math.round(performance.now() - pointerState.dragStartPerf));
+          state.telemetry.dragCount++;
+          state.telemetry.totalDragMs += dragMs;
+
+          const under = document.elementFromPoint(e.clientX, e.clientY);
+          const inCanvas = under && under.closest("#canvas-drop-zone");
+
+          if (inCanvas && pointerState.action === "add-shape") {
+            triggerAddOneShape("drag");
+            logTelemetryEvent("drag_end", "canvas_add_shape", `shapes=${state.shapeCount}|ms=${dragMs}`);
+          } else if (inCanvas && pointerState.action === "single-stick") {
+            const meta = MODE_META[state.mode];
+            if (!state.singleStickMode) {
+              state.singleStickMode = true;
+            }
+            const slotEl = under.closest("[data-ghost-slot]");
+            let targetSlot = slotEl ? Number(slotEl.dataset.ghostSlot) : null;
+            if (targetSlot === null) {
+              for (let i = 0; i < meta.stepSticks; i++) {
+                if (!state.partialSticks.has(i)) { targetSlot = i; break; }
+              }
+            }
+            if (targetSlot !== null) {
+              placePartialStick(targetSlot, true, "drag");
+            } else {
+              renderAll();
+            }
+            logTelemetryEvent("drag_end", `canvas_single_stick_${targetSlot}`, `ms=${dragMs}`);
+          } else {
+            logTelemetryEvent("drag_end", "outside", `action=${pointerState.action}|ms=${dragMs}`);
+          }
+        } else {
+          // 單純點擊底部按鈕
+          if (pointerState.action === "add-shape") {
+            triggerAddOneShape("tap");
+          } else if (pointerState.action === "single-stick") {
+            toggleSingleStickMode();
+          }
+        }
+      }
+
+      pointerState.mode = null;
+      pointerState.pointerId = null;
+      pointerState.action = null;
+      pointerState.isDragging = false;
+      pointerState.swipedSlots.clear();
+      pointerState.swipeSnapPushed = false;
+    }
+
+    document.addEventListener("pointerup", finishPointer);
+    document.addEventListener("pointercancel", finishPointer);
+
+    // 鍵盤 Enter 快速確認登入或檢查答案
+    document.getElementById("student-id-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") startFormalMode();
+    });
+    document.getElementById("answer-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") handleVerifyAnswer();
+    });
+
+    // =========================================================================
+    // 11. 初始啟動渲染（視窗載入完成後繪製背景初始畫面）
+    // =========================================================================
+    window.addEventListener("load", () => {
+      syncViewportHeight();
+      renderAll();
+    });
+  </script>
+</body>
+</html>
